@@ -58,7 +58,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       if (claimed.count === 0) continue;
       try {
         const devices = await this.prisma.device.findMany({ where: { userId: n.userId } });
-        const dead = await this.push.send(devices.map((d) => d.pushToken), n.title, n.body, { type: n.type, notification_id: n.id });
+        const dead = await this.push.send(devices.map((d) => d.pushToken), n.title, n.body, { type: n.type, notification_id: n.id, target: n.target ?? '' });
         if (dead.length) await this.prisma.device.deleteMany({ where: { pushToken: { in: dead } } });
         sent++;
       } catch (e) {

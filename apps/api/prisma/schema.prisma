@@ -52,6 +52,7 @@ enum OrderStatus {
   ready
   collected
   delivery_failed
+  cancelled
 }
 
 enum FailureReason {

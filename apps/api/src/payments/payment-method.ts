@@ -3,6 +3,7 @@ import { IsIn } from 'class-validator';
 import { AppError } from '../common/app-error.js';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.js';
 import { paystackFeeKobo } from '../common/money.js';
+import { notifyRoles, queueNotification } from '../notifications/queue.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentsService } from './payments.service.js';
 
@@ -58,6 +59,51 @@ export class PaymentMethodService {
     return this.present(order.id, method, fee, total);
   }
 
+  /**
+   * The customer cancels an order that has not been paid. Paid orders cannot be cancelled here (refunds are handled by the bakery).
+   * If a Paystack checkout was opened, it is checked first so money that just arrived is never ignored.
+   */
+  async cancel(userId: string, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, customer: { userId } },
+      include: { payments: { orderBy: { createdAt: 'desc' }, take: 1 }, customer: true },
+    });
+    if (!order) throw new AppError(404, 'order_not_found', 'Order not found');
+    const payment = order.payments[0];
+    if (order.status !== 'placed' || (payment && payment.status !== 'pending')) {
+      throw new AppError(409, 'cannot_cancel', 'Only orders that are not paid yet can be cancelled');
+    }
+    if (payment?.method === 'paystack' && payment.paystackReference) {
+      let result;
+      try {
+        result = await this.payments.settleReference(payment.paystackReference);
+      } catch (e) {
+        if (e instanceof AppError && e.code === 'payment_not_found') result = { settled: false };
+        else throw new AppError(503, 'could_not_check_payment', 'We could not check your payment just now. Please try again in a moment.');
+      }
+      if (result.settled) throw new AppError(409, 'order_already_paid', 'Your payment just went through, so this order is paid and cannot be cancelled');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.order.updateMany({ where: { id: order.id, status: 'placed' }, data: { status: 'cancelled' } });
+      if (claimed.count === 0) throw new AppError(409, 'cannot_cancel', 'Only orders that are not paid yet can be cancelled');
+      if (payment) await tx.payment.updateMany({ where: { id: payment.id, status: 'pending' }, data: { status: 'failed' } });
+      await tx.orderStatusHistory.create({
+        data: { orderId: order.id, fromStatus: 'placed', toStatus: 'cancelled', changedById: userId, note: 'Cancelled by the customer' },
+      });
+      await tx.auditLog.create({
+        data: { actorUserId: userId, action: 'order.cancelled', entityType: 'order', entityId: order.id, after: { order_no: order.orderNo } },
+      });
+      await notifyRoles(tx, ['sales', 'accounts', 'ceo'], {
+        type: 'order_status',
+        title: 'Order cancelled',
+        body: `${order.orderNo} · ${order.customer.businessName} cancelled the order before paying.`,
+        target: `order:${order.id}`,
+      });
+      await queueNotification(tx, { userId, type: 'order_status', title: 'Order cancelled', body: `Order ${order.orderNo} is cancelled.`, target: `order:${order.id}` });
+    });
+    return { order_id: order.id, status: 'cancelled' };
+  }
+
   private present(orderId: string, method: string, fee: bigint, total: bigint) {
     return { order_id: orderId, payment_method: method, paystack_fee_kobo: Number(fee), total_kobo: Number(total) };
   }
@@ -72,5 +118,11 @@ export class PaymentMethodController {
   @Post(':id/payment-method')
   change(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeMethodDto) {
     return this.svc.change(user.id, id, dto.payment_method);
+  }
+
+  @HttpCode(200)
+  @Post(':id/cancel')
+  cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.cancel(user.id, id);
   }
 }

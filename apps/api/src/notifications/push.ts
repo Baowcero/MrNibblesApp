@@ -12,9 +12,11 @@ export class PushSender {
 
   private async init() {
     if (this.messaging !== undefined) return this.messaging;
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    // Either the key as JSON, or the same JSON encoded as base64 (easier to paste into a hosting dashboard).
+    const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? (b64 ? Buffer.from(b64, 'base64').toString('utf8') : undefined);
     if (!raw) {
-      this.log.warn('FIREBASE_SERVICE_ACCOUNT_JSON is not set: push runs in dev mode (logged only)');
+      this.log.warn('FIREBASE_SERVICE_ACCOUNT_BASE64 / FIREBASE_SERVICE_ACCOUNT_JSON is not set: push runs in dev mode (logged only)');
       return (this.messaging = null);
     }
     try {

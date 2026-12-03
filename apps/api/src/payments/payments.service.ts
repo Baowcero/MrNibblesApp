@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { AppError } from '../common/app-error.js';
+import { CUSTOMER_ORDER_MESSAGES, notifyRoles, queueNotification } from '../notifications/queue.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaystackClient, isValidSignature, type PaystackVerifyData } from './paystack.client.js';
 
@@ -225,6 +226,20 @@ export class PaymentsService {
             note: payment.method === 'paystack' ? 'Paid with Paystack' : payment.method === 'bank_transfer' ? 'Paid by bank transfer' : 'Paid in cash at the office',
           },
         });
+        // Tell the customer (it also goes to their phone) and the staff who deal with the money and the orders.
+        const customer = await tx.customer.findUnique({ where: { id: order.customerId }, select: { userId: true, businessName: true } });
+        const how = payment.method === 'paystack' ? 'with Paystack' : payment.method === 'bank_transfer' ? 'by bank transfer' : 'in cash';
+        const naira = `₦${(Number(order.totalKobo) / 100).toLocaleString('en-NG')}`;
+        await notifyRoles(
+          tx,
+          ['accounts', 'sales', 'ceo'],
+          { type: 'order_status', title: 'Payment received', body: `${order.orderNo} · ${customer?.businessName ?? 'Customer'} paid ${naira} ${how}.`, target: `order:${order.id}` },
+          opts.receivedById,
+        );
+        if (customer?.userId) {
+          const m = CUSTOMER_ORDER_MESSAGES.paid!;
+          await queueNotification(tx, { userId: customer.userId, type: 'order_status', title: m.title, body: m.body(order.orderNo), target: `order:${order.id}` });
+        }
       }
 
       await tx.paymentLedger.create({
