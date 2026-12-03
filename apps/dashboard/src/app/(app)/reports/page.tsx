@@ -201,7 +201,7 @@ export default function ReportsPage() {
               <Card>
                 <PanelHead title="Payments" />
                 <div className="space-y-3 p-5 text-sm">
-                  {r.by_method.map((m) => <div key={m.method} className="flex justify-between"><span>{m.method === 'paystack' ? 'Paystack (card/transfer)' : 'Office cash'} <span className="text-muted">· {m.orders} orders</span></span><b className="tnum">{formatNaira(m.revenue_kobo)}</b></div>)}
+                  {r.by_method.map((m) => <div key={m.method} className="flex justify-between"><span>{m.method === 'paystack' ? 'Paystack (card)' : m.method === 'bank_transfer' ? 'Bank transfer' : 'Office cash'} <span className="text-muted">· {m.orders} orders</span></span><b className="tnum">{formatNaira(m.revenue_kobo)}</b></div>)}
                   <div className="flex justify-between border-t border-line pt-3"><span className="text-muted">Still awaiting payment <span>· {r.awaiting_payment.orders} orders</span></span><b className="text-warn tnum">{formatNaira(r.awaiting_payment.amount_kobo)}</b></div>
                 </div>
               </Card>

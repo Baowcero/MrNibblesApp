@@ -224,7 +224,7 @@ function OrderPanel({ id, canManage, distributors, onClose, onChanged }: { id: s
         <div>
           <p className="text-lg font-bold text-brand">{o?.order_no ?? 'Order'}</p>
           {o && <p className="mt-0.5 text-xs text-muted">{o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery'} · {formatDateTime(o.placed_at)}</p>}
-          {o && <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={o.status} />{o.payment && <Badge tone={o.payment.status === 'succeeded' ? 'ok' : o.payment.status === 'failed' ? 'bad' : 'warn'}>{o.payment.status === 'succeeded' ? 'Paid' : titleCase(o.payment.status)} · {o.payment.method === 'paystack' ? 'Paystack' : 'Cash'}</Badge>}</div>}
+          {o && <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={o.status} />{o.payment && <Badge tone={o.payment.status === 'succeeded' ? 'ok' : o.payment.status === 'failed' ? 'bad' : 'warn'}>{o.payment.status === 'succeeded' ? 'Paid' : titleCase(o.payment.status)} · {o.payment.method === 'paystack' ? 'Paystack' : o.payment.method === 'bank_transfer' ? 'Bank transfer' : 'Cash'}</Badge>}</div>}
         </div>
         <div className="flex items-center gap-2">
           <button onClick={onClose} aria-label="Close details" className="rounded-lg p-1.5 hover:bg-cream-2"><Icon name="close" size={18} /></button>
@@ -245,7 +245,7 @@ function OrderPanel({ id, canManage, distributors, onClose, onChanged }: { id: s
               <div className="flex justify-between"><dt className="text-muted">Bread</dt><dd className="tnum">{formatNaira(o.subtotal_kobo)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Paystack fee</dt><dd className="tnum">{formatNaira(o.paystack_fee_kobo)}</dd></div>
               <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd className="tnum">{formatNaira(o.total_kobo)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted">Payment</dt><dd>{o.payment ? `${o.payment.method === 'paystack' ? 'Paystack' : 'Office cash'} · ${titleCase(o.payment.status)}` : '—'}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Payment</dt><dd>{o.payment ? `${o.payment.method === 'paystack' ? 'Paystack' : o.payment.method === 'bank_transfer' ? 'Bank transfer' : 'Office cash'} · ${titleCase(o.payment.status)}` : '—'}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Savings earned</dt><dd className="tnum">{formatNaira(o.savings_kobo)}</dd></div>
             </dl>
           </Section>

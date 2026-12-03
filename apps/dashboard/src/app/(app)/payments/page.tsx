@@ -50,7 +50,7 @@ interface Recon {
   }[];
 }
 
-type Tab = "all" | "paid" | "cash" | "paystack" | "failed";
+type Tab = "all" | "paid" | "cash" | "transfer" | "paystack" | "failed";
 const PAGE = 10;
 const time = (iso: string) =>
   new Date(iso)
@@ -65,6 +65,8 @@ const is = {
   paid: (o: Row) => o.payment?.status === "succeeded",
   cash: (o: Row) =>
     o.payment?.method === "office_cash" && o.payment.status === "pending",
+  transfer: (o: Row) =>
+    o.payment?.method === "bank_transfer" && o.payment.status === "pending",
   paystack: (o: Row) =>
     o.payment?.method === "paystack" && o.payment.status === "pending",
   failed: (o: Row) => o.payment?.status === "failed",
@@ -83,6 +85,8 @@ export default function PaymentsPage() {
   );
   const recon = useQuery<Recon>(`staff/reconciliation?date=${date}`);
   const [cash, setCash] = useState<Row | null>(null);
+  const [transfer, setTransfer] = useState<Row | null>(null);
+  const [manualTransfer, setManualTransfer] = useState(false);
   const [manual, setManual] = useState(false);
   const canRecord = !!user?.roles.some((r) => r === "accounts" || r === "ceo");
 
@@ -92,6 +96,7 @@ export default function PaymentsPage() {
       all: all.length,
       paid: all.filter(is.paid).length,
       cash: all.filter(is.cash).length,
+      transfer: all.filter(is.transfer).length,
       paystack: all.filter(is.paystack).length,
       failed: all.filter(is.failed).length,
     }),
@@ -113,7 +118,7 @@ export default function PaymentsPage() {
   useEffect(() => setPage(1), [date, tab, method, q]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const view = filtered.slice((page - 1) * PAGE, page * PAGE);
-  const waiting = counts.cash + counts.paystack;
+  const waiting = counts.cash + counts.transfer + counts.paystack;
   const refresh = () => {
     void orders.reload();
     void recon.reload();
@@ -130,18 +135,27 @@ export default function PaymentsPage() {
   const cashPaid = all.filter(
     (o) => is.paid(o) && o.payment?.method === "office_cash",
   ).length;
+  const transferPaid = all.filter(
+    (o) => is.paid(o) && o.payment?.method === "bank_transfer",
+  ).length;
 
   return (
     <>
       <PageHeader
         title="Payments"
-        subtitle="Track every naira in, from Paystack and cash paid at the office."
+        subtitle="Track every naira in: Paystack, bank transfers and cash paid at the office."
         actions={
           <>
             {canRecord && (
               <Button variant="secondary" onClick={() => setManual(true)}>
                 <Icon name="wallet" size={16} />
                 Record cash by order number
+              </Button>
+            )}
+            {canRecord && (
+              <Button variant="secondary" onClick={() => setManualTransfer(true)}>
+                <Icon name="wallet" size={16} />
+                Confirm transfer by order number
               </Button>
             )}
             <Button
@@ -176,9 +190,9 @@ export default function PaymentsPage() {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {!recon.data ? (
-          Array.from({ length: 4 }).map((_, i) => (
+          Array.from({ length: 5 }).map((_, i) => (
             <Skeleton key={i} className="h-36" />
           ))
         ) : (
@@ -194,6 +208,11 @@ export default function PaymentsPage() {
               hint={`${cashPaid} paid orders`}
             />
             <StatCard
+              label="Transfers received"
+              value={formatNaira(recon.data.money_paid_kobo.bank_transfer ?? 0)}
+              hint={`${transferPaid} paid orders`}
+            />
+            <StatCard
               label="Orders paid"
               value={String(counts.paid)}
               hint={`of ${counts.all} orders on this day`}
@@ -201,8 +220,8 @@ export default function PaymentsPage() {
             <StatCard
               label="Waiting for payment"
               value={String(waiting)}
-              hint={`${counts.cash} cash · ${counts.paystack} Paystack${counts.cash ? " · tap for cash" : ""}`}
-              onClick={counts.cash ? () => setTab("cash") : undefined}
+              hint={`${counts.cash} cash · ${counts.transfer} transfer · ${counts.paystack} Paystack${counts.transfer ? " · tap for transfers" : ""}`}
+              onClick={counts.transfer ? () => setTab("transfer") : counts.cash ? () => setTab("cash") : undefined}
             />
           </>
         )}
@@ -216,6 +235,7 @@ export default function PaymentsPage() {
             { key: "all", label: "All payments", count: counts.all },
             { key: "paid", label: "Paid", count: counts.paid },
             { key: "cash", label: "Cash to collect", count: counts.cash },
+            { key: "transfer", label: "Transfers to confirm", count: counts.transfer },
             {
               key: "paystack",
               label: "Awaiting Paystack",
@@ -244,6 +264,7 @@ export default function PaymentsPage() {
           <option value="">All methods</option>
           <option value="paystack">Paystack</option>
           <option value="office_cash">Office cash</option>
+          <option value="bank_transfer">Bank transfer</option>
         </Select>
         <button
           onClick={reset}
@@ -310,7 +331,9 @@ export default function PaymentsPage() {
                     {o.payment
                       ? o.payment.method === "paystack"
                         ? "Paystack"
-                        : "Office cash"
+                        : o.payment.method === "bank_transfer"
+                          ? "Bank transfer"
+                          : "Office cash"
                       : "—"}
                   </Td>
                   <Td className="font-semibold whitespace-nowrap tnum">
@@ -335,6 +358,11 @@ export default function PaymentsPage() {
                     {is.cash(o) && canRecord && (
                       <Button size="sm" onClick={() => setCash(o)}>
                         Record cash
+                      </Button>
+                    )}
+                    {is.transfer(o) && canRecord && (
+                      <Button size="sm" onClick={() => setTransfer(o)}>
+                        Confirm transfer
                       </Button>
                     )}
                   </Td>
@@ -371,6 +399,29 @@ export default function PaymentsPage() {
         }}
       />
       <CashModal
+        kind="transfer"
+        orderNo={transfer?.order_no ?? null}
+        amount={transfer?.total_kobo}
+        open={!!transfer}
+        onClose={() => setTransfer(null)}
+        onDone={() => {
+          setTransfer(null);
+          toast("Transfer confirmed");
+          refresh();
+        }}
+      />
+      <CashModal
+        kind="transfer"
+        orderNo={null}
+        open={manualTransfer}
+        onClose={() => setManualTransfer(false)}
+        onDone={() => {
+          setManualTransfer(false);
+          toast("Transfer confirmed");
+          refresh();
+        }}
+      />
+      <CashModal
         orderNo={null}
         open={manual}
         onClose={() => setManual(false)}
@@ -385,12 +436,14 @@ export default function PaymentsPage() {
 }
 
 function CashModal({
+  kind = "cash",
   orderNo,
   amount,
   open,
   onClose,
   onDone,
 }: {
+  kind?: "cash" | "transfer";
   orderNo: string | null;
   amount?: number;
   open: boolean;
@@ -414,7 +467,7 @@ function CashModal({
     setBusy(true);
     setError(null);
     try {
-      await api("staff/payments/cash", {
+      await api(`staff/payments/${kind}`, {
         body: { order_no: no.trim().toUpperCase(), ...(note ? { note } : {}) },
       });
       onDone();
@@ -426,14 +479,16 @@ function CashModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Record cash payment">
+    <Modal open={open} onClose={onClose} title={kind === "transfer" ? "Confirm bank transfer" : "Record cash payment"}>
       <form onSubmit={submit} className="space-y-4">
         {error && <ErrorNote message={error} />}
         {amount !== undefined && (
           <p className="text-sm">
             Confirm you have received{" "}
-            <b className="font-display text-xl">{formatNaira(amount)}</b> in
-            cash. This cannot be undone.
+            <b className="font-display text-xl">{formatNaira(amount)}</b>{" "}
+            {kind === "transfer"
+              ? "in the bank account (check the bank app or statement). The order will go ahead. This cannot be undone."
+              : "in cash. This cannot be undone."}
           </p>
         )}
         <Field label="Order number">
@@ -445,7 +500,7 @@ function CashModal({
             required
           />
         </Field>
-        <Field label="Note (optional)">
+        <Field label={kind === "transfer" ? "Sender name or bank reference (optional)" : "Note (optional)"}>
           <Input
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -457,7 +512,7 @@ function CashModal({
             Cancel
           </Button>
           <Button type="submit" busy={busy}>
-            Cash received
+            {kind === "transfer" ? "Transfer received" : "Cash received"}
           </Button>
         </div>
       </form>

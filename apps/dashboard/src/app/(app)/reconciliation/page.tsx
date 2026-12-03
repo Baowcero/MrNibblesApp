@@ -68,10 +68,11 @@ export default function ReconciliationPage() {
 
       {!v ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36" />)}</div> : (
         <>
-          <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <StatCard label="Orders" value={formatNumber(v.orders.total)} hint={`${formatNumber(v.orders.loaves_delivered)} of ${formatNumber(v.orders.loaves_ordered)} loaves delivered`} />
             <StatCard label="Paystack" value={formatNaira(v.money_paid_kobo.paystack ?? 0, { compact: true })} hint="Received" />
             <StatCard label="Office cash" value={formatNaira(v.money_paid_kobo.office_cash ?? 0, { compact: true })} hint="Recorded" />
+            <StatCard label="Bank transfer" value={formatNaira(v.money_paid_kobo.bank_transfer ?? 0, { compact: true })} hint="Confirmed" />
             <StatCard label="Bread returned" value={formatNumber(v.bread.returned)} hint={`${formatNumber(v.bread.leftover_to_sales)} leftover passed to sales`} />
           </div>
 
@@ -98,7 +99,7 @@ export default function ReconciliationPage() {
                     )}
                     {tab === 'unpaid' && (
                       <Table head={['Order', 'Customer', 'Total', 'Method']}>
-                        {v.delivered_but_unpaid.slice(from, from + PAGE).map((o) => <tr key={o.order_id}><Td className="font-semibold whitespace-nowrap text-brand">{o.order_no}</Td><Td className="font-semibold">{o.business_name}</Td><Td className="tnum">{formatNaira(o.total_kobo)}</Td><Td>{o.method ? (o.method === 'paystack' ? 'Paystack' : 'Office cash') : '—'}</Td></tr>)}
+                        {v.delivered_but_unpaid.slice(from, from + PAGE).map((o) => <tr key={o.order_id}><Td className="font-semibold whitespace-nowrap text-brand">{o.order_no}</Td><Td className="font-semibold">{o.business_name}</Td><Td className="tnum">{formatNaira(o.total_kobo)}</Td><Td>{o.method ? (o.method === 'paystack' ? 'Paystack' : o.method === 'bank_transfer' ? 'Bank transfer' : 'Office cash') : '—'}</Td></tr>)}
                       </Table>
                     )}
                     {tab === 'recorded' && (
