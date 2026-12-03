@@ -1,6 +1,7 @@
 import { notifyRoles } from '../notifications/queue.js';
 import { Injectable } from '@nestjs/common';
 import argon2 from 'argon2';
+import { randomUUID } from 'node:crypto';
 import { Prisma, type RoleCode } from '@prisma/client';
 import { AppError } from '../common/app-error.js';
 import { normalizePhone } from '../common/phone.js';
@@ -156,6 +157,58 @@ export class AuthService {
     if (dto.email !== undefined) data.email = dto.email.trim().toLowerCase() || null;
     const updated = await this.prisma.user.update({ where: { id: userId }, data, include: WITH_ROLES });
     return this.profile(updated);
+  }
+
+  /**
+   * "Delete my account" (Apple and Google both require this inside the app). Personal details are wiped and the account can no longer
+   * sign in. Orders and payments stay, with no name, phone, email or address on them, because the bakery must keep its sales records.
+   */
+  async deleteAccount(userId: string, password: string) {
+    const user = await this.getUser(userId);
+    const customer = await this.prisma.customer.findUnique({ where: { userId } });
+    if (!customer) throw new AppError(403, 'not_a_customer', 'Only customer accounts can be deleted here. Ask the bakery to remove other accounts.');
+    if (!(await argon2.verify(user.passwordHash, password))) {
+      throw new AppError(400, 'wrong_password', 'That password is not correct');
+    }
+    const inProgress = await this.prisma.order.count({
+      where: { customerId: customer.id, status: { in: ['paid', 'assigned', 'out_for_delivery', 'ready'] } },
+    });
+    if (inProgress > 0) {
+      throw new AppError(409, 'orders_in_progress', 'You have an order that has been paid and is not finished yet. Please delete your account after it is delivered or collected.');
+    }
+    const openIssues = await this.prisma.orderIssue.count({ where: { status: 'open', order: { customerId: customer.id } } });
+    if (openIssues > 0) {
+      throw new AppError(409, 'issues_open', 'You have a problem report that we are still sorting out. Please delete your account after it is resolved.');
+    }
+    const unusable = await argon2.hash(randomUUID());
+    await this.prisma.$transaction(async (tx) => {
+      // Anything still waiting for payment is cancelled, so no one is left chasing a deleted customer.
+      const open = await tx.order.findMany({ where: { customerId: customer.id, status: 'placed' }, select: { id: true } });
+      if (open.length) {
+        const ids = open.map((o) => o.id);
+        await tx.order.updateMany({ where: { id: { in: ids } }, data: { status: 'cancelled' } });
+        await tx.payment.updateMany({ where: { orderId: { in: ids }, status: 'pending' }, data: { status: 'failed' } });
+        await tx.orderStatusHistory.createMany({
+          data: ids.map((orderId) => ({ orderId, fromStatus: 'placed' as const, toStatus: 'cancelled' as const, changedById: userId, note: 'Account deleted by the customer' })),
+        });
+      }
+      await tx.user.update({
+        where: { id: userId },
+        data: { fullName: 'Deleted customer', phone: `deleted-${userId}`, email: null, passwordHash: unusable, isActive: false, mustChangePassword: true },
+      });
+      await tx.customer.update({ where: { id: customer.id }, data: { businessName: 'Deleted customer', status: 'suspended', isActive: false, rejectionNote: null } });
+      await tx.customerLocation.updateMany({ where: { customerId: customer.id }, data: { label: 'Removed', address: 'Removed', isActive: false, isDefault: false } });
+      await tx.device.deleteMany({ where: { userId } });
+      await tx.notification.deleteMany({ where: { userId } });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await notifyRoles(tx, ['ceo', 'sales', 'accounts'], {
+        type: 'account_update',
+        title: 'Customer deleted their account',
+        body: `${customer.businessName} deleted their account${open.length ? `. ${open.length} unpaid order(s) were cancelled` : ''}.`,
+      });
+      await tx.auditLog.create({ data: { actorUserId: userId, action: 'account.deleted', entityType: 'user', entityId: userId, after: { customer_id: customer.id } } });
+    });
+    return { deleted: true };
   }
 
   // ---------------------------------------------------------------- delivery addresses

@@ -4,6 +4,7 @@ import { AuthService } from './auth.service.js';
 import {
   BusinessSearchDto,
   ChangePasswordDto,
+  DeleteAccountDto,
   LocationDto,
   LoginDto,
   RefreshDto,
@@ -72,6 +73,12 @@ export class AuthController {
   @Patch('me')
   updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.auth.updateProfile(user.id, dto);
+  }
+
+  @HttpCode(200)
+  @Post('me/delete-account')
+  deleteAccount(@CurrentUser() user: AuthUser, @Body() dto: DeleteAccountDto) {
+    return this.auth.deleteAccount(user.id, dto.password);
   }
 
   @Post('me/locations')

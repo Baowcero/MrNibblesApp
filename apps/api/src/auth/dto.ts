@@ -16,6 +16,10 @@ export class SetPasswordDto {
   @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE }) new_password!: string;
 }
 
+export class DeleteAccountDto {
+  @IsString() @MaxLength(128) password!: string;
+}
+
 export class ChangePasswordDto {
   @IsString() @MaxLength(128) current_password!: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE }) new_password!: string;
