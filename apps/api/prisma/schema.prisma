@@ -64,6 +64,7 @@ enum FailureReason {
 enum PaymentMethod {
   paystack
   office_cash
+  bank_transfer
 }
 
 enum PaymentStatus {

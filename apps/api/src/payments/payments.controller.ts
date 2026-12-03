@@ -27,6 +27,26 @@ export class RecordCashDto {
   @IsOptional() @IsString() @MaxLength(200) note?: string;
 }
 
+export class RecordTransferDto {
+  @IsString() @MinLength(5) @MaxLength(30) order_no!: string;
+  /** Optional: the sender's name or the bank's reference, for the audit trail. */
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+
+/** Where customers send bank transfers. Set in the server settings; the defaults are the bakery's account. */
+@Roles('customer')
+@Controller('payments')
+export class BankDetailsController {
+  @Get('bank-details')
+  details() {
+    return {
+      account_number: process.env.BANK_ACCOUNT_NUMBER ?? '0019565559',
+      account_name: process.env.BANK_ACCOUNT_NAME ?? 'Baowcero Nigeria Limited',
+      bank_name: process.env.BANK_NAME ?? 'Stanbic IBTC Bank',
+    };
+  }
+}
+
 /** Customer: pay an order with Paystack. */
 @Roles('customer')
 @Controller('orders')
@@ -46,7 +66,7 @@ export class CustomerPaymentsController {
   }
 }
 
-/** Accounts: record cash taken at the office. */
+/** Accounts: record cash taken at the office, or confirm a bank transfer. */
 @Roles('accounts', 'ceo')
 @Controller('staff/payments')
 export class StaffPaymentsController {
@@ -56,6 +76,12 @@ export class StaffPaymentsController {
   @Post('cash')
   cash(@CurrentUser() user: AuthUser, @Body() dto: RecordCashDto) {
     return this.payments.recordCash(user.id, dto.order_no.trim().toUpperCase(), dto.note);
+  }
+
+  @HttpCode(200)
+  @Post('transfer')
+  transfer(@CurrentUser() user: AuthUser, @Body() dto: RecordTransferDto) {
+    return this.payments.recordTransfer(user.id, dto.order_no.trim().toUpperCase(), dto.note);
   }
 }
 

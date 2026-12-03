@@ -62,7 +62,7 @@ export class ReconciliationService {
     const byStatus: Record<string, number> = {};
     let loaves = 0;
     let deliveredLoaves = 0;
-    const paid = { paystack: 0, office_cash: 0 } as Record<string, number>;
+    const paid = { paystack: 0, office_cash: 0, bank_transfer: 0 } as Record<string, number>;
     const unpaid: { order_id: string; order_no: string; business_name: string; total_kobo: number; method: string | null }[] = [];
 
     for (const o of orders) {

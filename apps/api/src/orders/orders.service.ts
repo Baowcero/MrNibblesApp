@@ -157,11 +157,12 @@ export class OrdersService {
           });
           const loaves = priced.lines.reduce((n, l) => n + l.quantity, 0);
           const cash = dto.payment_method === 'office_cash';
+          const transfer = dto.payment_method === 'bank_transfer';
           // Every new order is news for sales, including ones for tomorrow that are not paid yet.
           await notifyRoles(tx, ['sales', 'ceo'], {
             type: 'order_status',
             title: 'New order',
-            body: `${created.orderNo} · ${customer.businessName}: ${loaves} loaves for ${next.date}${dto.fulfilment === 'pickup' ? ' (pickup)' : ''}. ${cash ? 'Will pay cash at the office.' : 'Waiting for payment.'}`,
+            body: `${created.orderNo} · ${customer.businessName}: ${loaves} loaves for ${next.date}${dto.fulfilment === 'pickup' ? ' (pickup)' : ''}. ${cash ? 'Will pay cash at the office.' : transfer ? 'Will pay by bank transfer.' : 'Waiting for payment.'}`,
             target: `order:${created.id}`,
           });
           if (cash) {
@@ -172,12 +173,20 @@ export class OrdersService {
               target: `order:${created.id}`,
             });
           }
+          if (transfer) {
+            await notifyRoles(tx, ['accounts'], {
+              type: 'order_status',
+              title: 'Bank transfer order placed',
+              body: `${created.orderNo} from ${customer.businessName} will be paid by bank transfer. Confirm it when the money arrives.`,
+              target: `order:${created.id}`,
+            });
+          }
           // First step of the customer's own timeline.
           await queueNotification(tx, {
             userId,
             type: 'order_status',
             title: 'Order placed',
-            body: cash ? `Order ${created.orderNo} is received. Pay at the office to confirm it.` : `Order ${created.orderNo} is received. Pay to confirm it.`,
+            body: cash ? `Order ${created.orderNo} is received. Pay at the office to confirm it.` : transfer ? `Order ${created.orderNo} is received. Make the bank transfer and we will confirm it.` : `Order ${created.orderNo} is received. Pay to confirm it.`,
             target: `order:${created.id}`,
           });
           return created;

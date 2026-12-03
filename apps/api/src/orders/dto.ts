@@ -21,8 +21,8 @@ export class QuoteDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => OrderItemDto)
   items!: OrderItemDto[];
 
-  /** Paystack adds a fee line; paying cash at the office does not. */
-  @IsIn(['paystack', 'office_cash']) payment_method!: 'paystack' | 'office_cash';
+  /** Paystack adds a fee line; cash at the office and bank transfer do not. */
+  @IsIn(['paystack', 'office_cash', 'bank_transfer']) payment_method!: 'paystack' | 'office_cash' | 'bank_transfer';
 }
 
 export class CreateOrderDto extends QuoteDto {

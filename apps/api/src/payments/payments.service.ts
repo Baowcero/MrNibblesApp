@@ -40,7 +40,7 @@ export class PaymentsService {
     const order = await this.myOrder(userId, orderId);
     const payment = order.payments[0];
     if (!payment || payment.method !== 'paystack') {
-      throw new AppError(409, 'not_a_paystack_order', 'This order is paid in cash at the office');
+      throw new AppError(409, 'not_a_paystack_order', 'This order is not set up for online payment');
     }
     if (payment.status === 'succeeded' || order.status !== 'placed') {
       throw new AppError(409, 'order_already_paid', 'This order is already paid');
@@ -75,7 +75,7 @@ export class PaymentsService {
     const order = await this.myOrder(userId, orderId);
     const payment = order.payments[0];
     if (!payment || payment.method !== 'paystack') {
-      throw new AppError(409, 'not_a_paystack_order', 'This order is paid in cash at the office');
+      throw new AppError(409, 'not_a_paystack_order', 'This order is not set up for online payment');
     }
     if (payment.status === 'succeeded') return { paid: true, status: 'paid' };
     if (!payment.paystackReference) {
@@ -158,7 +158,26 @@ export class PaymentsService {
     const payment = order.payments[0];
     if (!payment) throw new AppError(409, 'no_payment', 'This order has no payment record');
     if (payment.method !== 'office_cash') {
-      throw new AppError(409, 'wrong_payment_method', 'This order was set up for Paystack (the fee is included), so it cannot be paid in cash');
+      throw new AppError(409, 'wrong_payment_method', 'This order was not set up for cash, so it cannot be paid in cash');
+    }
+    const result = await this.markPaid(payment.id, { receivedById: actorId, note });
+    if (result.alreadyPaid) throw new AppError(409, 'order_already_paid', 'This order is already paid');
+    return { order_no: order.orderNo, status: 'paid', total_kobo: Number(order.totalKobo) };
+  }
+
+  // ---------------------------------------------------------------- bank transfer
+
+  /** Accounts saw the money in the bank account: mark the order paid so it can go ahead. */
+  async recordTransfer(actorId: string, orderNo: string, note?: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { orderNo },
+      include: { payments: { orderBy: { createdAt: 'desc' }, take: 1 } },
+    });
+    if (!order) throw new AppError(404, 'order_not_found', 'Order not found');
+    const payment = order.payments[0];
+    if (!payment) throw new AppError(409, 'no_payment', 'This order has no payment record');
+    if (payment.method !== 'bank_transfer') {
+      throw new AppError(409, 'wrong_payment_method', 'This order was not set up for bank transfer');
     }
     const result = await this.markPaid(payment.id, { receivedById: actorId, note });
     if (result.alreadyPaid) throw new AppError(409, 'order_already_paid', 'This order is already paid');
@@ -203,7 +222,7 @@ export class PaymentsService {
             fromStatus: 'placed',
             toStatus: 'paid',
             changedById: opts.receivedById ?? null,
-            note: payment.method === 'paystack' ? 'Paid with Paystack' : 'Paid in cash at the office',
+            note: payment.method === 'paystack' ? 'Paid with Paystack' : payment.method === 'bank_transfer' ? 'Paid by bank transfer' : 'Paid in cash at the office',
           },
         });
       }
@@ -242,6 +261,17 @@ export class PaymentsService {
             entityType: 'order',
             entityId: order.id,
             after: { order_no: order.orderNo, amount_kobo: Number(order.totalKobo) },
+          },
+        });
+      }
+      if (payment.method === 'bank_transfer' && opts.receivedById) {
+        await tx.auditLog.create({
+          data: {
+            actorUserId: opts.receivedById,
+            action: 'payment.transfer_confirmed',
+            entityType: 'order',
+            entityId: order.id,
+            after: { order_no: order.orderNo, amount_kobo: Number(order.totalKobo), note: opts.note ?? null },
           },
         });
       }

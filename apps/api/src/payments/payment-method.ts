@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentsService } from './payments.service.js';
 
 export class ChangeMethodDto {
-  @IsIn(['paystack', 'office_cash']) payment_method!: 'paystack' | 'office_cash';
+  @IsIn(['paystack', 'office_cash', 'bank_transfer']) payment_method!: 'paystack' | 'office_cash' | 'bank_transfer';
 }
 
 @Injectable()
@@ -21,7 +21,7 @@ export class PaymentMethodService {
    * Switches an unpaid order between Paystack and office cash. The Paystack fee is added or removed,
    * so the order total and the payment amount change with it. Only before any money has been received.
    */
-  async change(userId: string, orderId: string, method: 'paystack' | 'office_cash') {
+  async change(userId: string, orderId: string, method: 'paystack' | 'office_cash' | 'bank_transfer') {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, customer: { userId } },
       include: { payments: { orderBy: { createdAt: 'desc' }, take: 1 } },
