@@ -69,7 +69,7 @@ const is = {
     o.payment?.method === "bank_transfer" && o.payment.status === "pending",
   paystack: (o: Row) =>
     o.payment?.method === "paystack" && o.payment.status === "pending",
-  failed: (o: Row) => o.payment?.status === "failed",
+  failed: (o: Row) => o.payment?.status === "failed" && o.status !== "cancelled",
 };
 
 export default function PaymentsPage() {
@@ -345,6 +345,8 @@ export default function PaymentsPage() {
                   <Td>
                     {is.paid(o) ? (
                       <Badge tone="ok">Paid</Badge>
+                    ) : o.status === "cancelled" ? (
+                      <Badge tone="bad">Cancelled</Badge>
                     ) : is.failed(o) ? (
                       <Badge tone="bad">Failed</Badge>
                     ) : (

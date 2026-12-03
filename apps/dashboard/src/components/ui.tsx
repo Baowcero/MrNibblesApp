@@ -66,7 +66,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
 export const ORDER_STATUS: Record<string, { label: string; tone: Tone }> = {
   placed: { label: 'Awaiting payment', tone: 'warn' }, paid: { label: 'Paid', tone: 'brand' }, assigned: { label: 'Assigned', tone: 'brand' },
   out_for_delivery: { label: 'Out for delivery', tone: 'orange' }, delivered: { label: 'Delivered', tone: 'ok' },
-  ready: { label: 'Ready for pickup', tone: 'orange' }, collected: { label: 'Collected', tone: 'ok' }, delivery_failed: { label: 'Delivery failed', tone: 'bad' },
+  ready: { label: 'Ready for pickup', tone: 'orange' }, collected: { label: 'Collected', tone: 'ok' }, delivery_failed: { label: 'Delivery failed', tone: 'bad' }, cancelled: { label: 'Cancelled', tone: 'bad' },
 };
 export const CUSTOMER_STATUS: Record<string, { label: string; tone: Tone }> = {
   unclaimed: { label: 'Not signed up', tone: 'neutral' }, pending_approval: { label: 'Awaiting approval', tone: 'warn' },

@@ -9,7 +9,7 @@ const PICKUP = ['placed', 'paid', 'assigned', 'ready', 'collected'];
 // Steps are named for what happened, not for the order's status at that moment, so "placed" never reads as "awaiting payment" after the customer has paid.
 const LABEL: Record<string, string> = {
   placed: 'Order placed', paid: 'Payment received', assigned: 'Assigned to distributor', out_for_delivery: 'Out for delivery',
-  delivered: 'Delivered', ready: 'Ready for pickup', collected: 'Collected', delivery_failed: 'Delivery failed',
+  delivered: 'Delivered', ready: 'Ready for pickup', collected: 'Collected', delivery_failed: 'Delivery failed', cancelled: 'Cancelled',
 };
 const HINT: Record<string, string> = {
   paid: 'Waiting for payment', assigned: 'Not assigned yet', out_for_delivery: 'Not started', delivered: 'Not delivered yet', ready: 'Not ready yet', collected: 'Not collected yet',
