@@ -1,7 +1,72 @@
 import { ActivityIndicator, Text, View } from "react-native";
 import { formatNaira } from "@/lib/format";
-import { Body, Button, Divider, Icon } from "@/components/ui";
+import { useQuery } from "@/lib/use-query";
+import { Button, Divider } from "@/components/ui";
 import { color, font, tnum } from "@/theme";
+
+export type PayMethod = "paystack" | "office_cash" | "bank_transfer";
+
+type Bank = { account_number: string; account_name: string; bank_name: string };
+
+function Steps({ steps }: { steps: string[] }) {
+  return (
+    <View style={{ gap: 8 }}>
+      {steps.map((s, i) => (
+        <View key={s} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+          <View
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 11,
+              backgroundColor: color.cream2,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ fontFamily: font.bold, fontSize: 12, color: color.navy }}>{i + 1}</Text>
+          </View>
+          <Text style={{ flex: 1, fontFamily: font.body, fontSize: 14.5, lineHeight: 20, color: color.navy }}>{s}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function BankCard({ amountKobo, orderNo }: { amountKobo: number; orderNo: string }) {
+  const bank = useQuery<Bank>("payments/bank-details");
+  const row = (label: string, value: string, big?: boolean) => (
+    <View style={{ gap: 2 }}>
+      <Text style={{ fontFamily: font.semi, fontSize: 12.5, color: color.muted }}>{label}</Text>
+      <Text
+        selectable
+        style={[
+          { fontFamily: big ? font.display : font.bold, fontSize: big ? 26 : 16, color: color.navy, letterSpacing: big ? 0.5 : 0 },
+          tnum,
+        ]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+  if (bank.loading && !bank.data) return <ActivityIndicator color={color.brand} />;
+  if (!bank.data) {
+    return (
+      <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted }}>
+        Could not load the bank details. Check your connection and reopen this order.
+      </Text>
+    );
+  }
+  return (
+    <View style={{ backgroundColor: color.cream2, borderRadius: 16, padding: 16, gap: 12 }}>
+      {row("Amount to transfer", formatNaira(amountKobo))}
+      <Divider />
+      {row("Account number", bank.data.account_number, true)}
+      {row("Bank", bank.data.bank_name)}
+      {row("Account name", bank.data.account_name)}
+      {row("Narration / reference", orderNo)}
+    </View>
+  );
+}
 
 /** The "payment needed" panel on an unpaid order: what is owed, how to pay, and how to check a payment that has already been made. */
 export function PayBox({
@@ -16,118 +81,45 @@ export function PayBox({
 }: {
   orderNo: string;
   totalKobo: number;
-  method: "paystack" | "office_cash";
+  method: PayMethod;
   busy: string | null;
   checking: boolean;
   onPay: () => void;
   onCheck: () => void;
-  onSwitch: () => void;
+  onSwitch: (m: PayMethod) => void;
 }) {
-  const online = method === "paystack";
+  const title =
+    method === "paystack"
+      ? "Complete your payment"
+      : method === "bank_transfer"
+        ? "Pay by bank transfer"
+        : "Pay cash at the office";
+  const others = (["paystack", "bank_transfer", "office_cash"] as PayMethod[]).filter((m) => m !== method);
+  const switchLabel: Record<PayMethod, string> = {
+    paystack: "Pay online with card instead",
+    bank_transfer: "Pay by bank transfer instead",
+    office_cash: "Pay cash at the office instead",
+  };
+
   return (
-    <View
-      style={{
-        backgroundColor: "#fff",
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: color.line,
-        padding: 18,
-        gap: 14,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        {/* <View
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 14,
-            backgroundColor: color.warnSoft,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Icon
-            name={online ? "credit-card" : "briefcase"}
-            size={20}
-            tint={color.warn}
-          />
-        </View> */}
-        <View style={{ flex: 1 }}>
-          <Text
-            style={{
-              fontFamily: font.bold,
-              fontSize: 17,
-              color: color.navy,
-              marginBottom: 2,
-            }}
-          >
-            {online ? "Complete your payment" : "Pay cash at the office"}
-          </Text>
-          <Text
-            style={{
-              fontFamily: font.body,
-              fontSize: 13.5,
-              color: color.muted,
-            }}
-          >
-            {orderNo} is not confirmed until it is paid.
-          </Text>
-        </View>
+    <View style={{ backgroundColor: "#fff", borderRadius: 20, borderWidth: 1, borderColor: color.line, padding: 18, gap: 14 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.navy, marginBottom: 2 }}>{title}</Text>
+        <Text style={{ fontFamily: font.body, fontSize: 13.5, color: color.muted }}>
+          {orderNo} is not confirmed until it is paid.
+        </Text>
       </View>
 
-      {/* <View
-        style={{
-          flexDirection: "row",
-          alignItems: "flex-end",
-          justifyContent: "space-between",
-        }}
-      >
-        <Text
-          style={{ fontFamily: font.semi, fontSize: 14, color: color.muted }}
-        >
-          Amount due
-        </Text>
-        <Text
-          style={[
-            {
-              fontFamily: font.display,
-              fontSize: 30,
-              color: color.navy,
-              letterSpacing: -0.8,
-            },
-            tnum,
-          ]}
-        >
-          {formatNaira(totalKobo)}
-        </Text>
-      </View> */}
-
       {checking ? (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            backgroundColor: color.brandSoft,
-            borderRadius: 14,
-            padding: 12,
-          }}
-        >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: color.brandSoft, borderRadius: 14, padding: 12 }}>
           <ActivityIndicator color={color.brand} />
-          <Text
-            style={{
-              flex: 1,
-              fontFamily: font.semi,
-              fontSize: 14,
-              color: color.brandDark,
-            }}
-          >
+          <Text style={{ flex: 1, fontFamily: font.semi, fontSize: 14, color: color.brandDark }}>
             Checking your payment status. This takes a few seconds.
           </Text>
         </View>
       ) : null}
 
-      {online ? (
+      {method === "paystack" ? (
         <>
           <Button
             title={`Pay ${formatNaira(totalKobo)}`}
@@ -137,95 +129,47 @@ export function PayBox({
             disabled={busy !== null && busy !== "pay"}
           />
           <Divider />
-          <View style={{ gap: 8 }}>
-            {/* <Text
-              style={{
-                fontFamily: font.bold,
-                fontSize: 14.5,
-                color: color.navy,
-              }}
-            >
-              Already paid?
-            </Text>
-            <Body muted style={{ fontSize: 13.5, lineHeight: 19 }}>
-              We confirm with Paystack directly, so this only works once your
-              payment has gone through. It usually takes a few seconds.
-            </Body> */}
-            <Button
-              title="I have paid, check now"
-              variant="secondary"
-              icon="refresh-cw"
-              onPress={onCheck}
-              busy={busy === "check"}
-              disabled={busy !== null && busy !== "check"}
-            />
-          </View>
           <Button
-            title="Pay cash at the office instead"
-            variant="ghost"
-            onPress={onSwitch}
-            busy={busy === "switch"}
+            title="I have paid, check now"
+            variant="secondary"
+            icon="refresh-cw"
+            onPress={onCheck}
+            busy={busy === "check"}
+            disabled={busy !== null && busy !== "check"}
+          />
+        </>
+      ) : method === "bank_transfer" ? (
+        <>
+          <BankCard amountKobo={totalKobo} orderNo={orderNo} />
+          <Steps
+            steps={[
+              "Transfer the exact amount to the account above and use the order number as the narration.",
+              "Our team confirms the money in the bakery account.",
+              "You get a notification, then your order goes ahead.",
+            ]}
           />
         </>
       ) : (
-        <>
-          <View style={{ gap: 8 }}>
-            {[
-              "Bring the exact amount to the bakery office.",
-              "Our team records it and marks your order paid.",
-              "You get a notification, then your order goes ahead.",
-            ].map((s, i) => (
-              <View
-                key={s}
-                style={{
-                  flexDirection: "row",
-                  gap: 10,
-                  alignItems: "flex-start",
-                }}
-              >
-                <View
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: 11,
-                    backgroundColor: color.cream2,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: font.bold,
-                      fontSize: 12,
-                      color: color.navy,
-                    }}
-                  >
-                    {i + 1}
-                  </Text>
-                </View>
-                <Text
-                  style={{
-                    flex: 1,
-                    fontFamily: font.body,
-                    fontSize: 14.5,
-                    lineHeight: 20,
-                    color: color.navy,
-                  }}
-                >
-                  {s}
-                </Text>
-              </View>
-            ))}
-          </View>
-          <Button
-            title="Pay online instead"
-            variant="secondary"
-            icon="credit-card"
-            onPress={onSwitch}
-            busy={busy === "switch"}
-          />
-        </>
+        <Steps
+          steps={[
+            "Bring the exact amount to the bakery office.",
+            "Our team records it and marks your order paid.",
+            "You get a notification, then your order goes ahead.",
+          ]}
+        />
       )}
+
+      <Divider />
+      {others.map((m) => (
+        <Button
+          key={m}
+          title={switchLabel[m]}
+          variant="ghost"
+          onPress={() => onSwitch(m)}
+          busy={busy === "switch"}
+          disabled={busy !== null && busy !== "switch"}
+        />
+      ))}
     </View>
   );
 }

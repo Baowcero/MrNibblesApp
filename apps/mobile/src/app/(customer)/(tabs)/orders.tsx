@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
+import { subscribeLive } from '@/lib/live';
 import { api, errorText } from '@/lib/api';
 import { OrderCard, type OrderRow } from '@/components/order-card';
 import { Body, Button, Card, ErrorNote, FilterTabs, H1, Loading, Screen } from '@/components/ui';
@@ -27,6 +28,7 @@ export default function Orders() {
     } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => subscribeLive(() => void load()), [load]);
 
   const counts = useMemo(() => ({
     all: rows.length, active: rows.filter((o) => ACTIVE.includes(o.status)).length,

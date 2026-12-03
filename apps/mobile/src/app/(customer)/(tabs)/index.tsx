@@ -15,7 +15,7 @@ export default function Home() {
   const router = useRouter();
   const booking = useQuery<Booking>('booking/status');
   const active = user?.customer?.status === 'active';
-  const orders = useQuery<{ data: OrderRow[] }>(active ? 'orders?limit=3' : null);
+  const orders = useQuery<{ data: OrderRow[] }>(active ? 'orders?limit=3' : null, { live: true });
   const [left, setLeft] = useState(0);
 
   useEffect(() => { if (booking.data) setLeft(booking.data.seconds_until_close); }, [booking.data]);

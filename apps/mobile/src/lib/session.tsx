@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, loadTokens, saveTokens, setLoggedOutHandler } from './api';
+import { unregisterPush } from './push';
 
 export interface Location { id: string; label: string; address: string; area: { id: string; name: string }; is_default: boolean }
 export interface User {
@@ -15,6 +16,7 @@ interface Ctx {
   setPassword: (newPassword: string) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
   reload: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
 }
 const SessionContext = createContext<Ctx | null>(null);
 
@@ -46,8 +48,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Other sessions are signed out when the password changes, so the reply carries fresh tokens.
     setPassword: async (newPassword) => finish(await api<AuthResult>('auth/set-password', { body: { new_password: newPassword } })),
     changePassword: async (current, next) => finish(await api<AuthResult>('auth/change-password', { body: { current_password: current, new_password: next } })),
+    deleteAccount: async (password) => {
+      await api('me/delete-account', { body: { password } });
+      await saveTokens(null); // the account no longer exists: leave straight away
+      setUser(null);
+    },
     signOut: async () => {
       // Leave straight away. Telling the server must never hold the person on this screen (slow or no network).
+      await Promise.race([unregisterPush(), new Promise((r) => setTimeout(r, 1500))]); // stop pushes to this phone, but never hold the person here
       const t = await loadTokens();
       await saveTokens(null);
       setUser(null);

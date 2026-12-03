@@ -27,7 +27,7 @@ interface Detail {
   items: { quantity: number }[];
   total_kobo: number;
   savings_kobo: number;
-  payment: { method: "paystack" | "office_cash"; status: string } | null;
+  payment: { method: "paystack" | "office_cash" | "bank_transfer"; status: string } | null;
 }
 
 function Receipt({
@@ -224,7 +224,9 @@ export default function PaymentConfirmed() {
                 value={
                   o.payment?.method === "office_cash"
                     ? "Cash at office"
-                    : "Paystack (online)"
+                    : o.payment?.method === "bank_transfer"
+                      ? "Bank transfer"
+                      : "Paystack (online)"
                 }
               />
               <Receipt label="Bread" value={`${loaves} loaves`} />

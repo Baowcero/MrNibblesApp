@@ -733,6 +733,7 @@ export const ORDER_STATUS: Record<string, { label: string; tone: Tone }> = {
   ready: { label: "Ready for pickup", tone: "orange" },
   collected: { label: "Collected", tone: "ok" },
   delivery_failed: { label: "Delivery failed", tone: "bad" },
+  cancelled: { label: "Cancelled", tone: "bad" },
 };
 
 export const ErrorNote = ({

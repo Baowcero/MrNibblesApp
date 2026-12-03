@@ -40,7 +40,7 @@ interface Quote {
   total_kobo: number;
   savings_kobo: number;
 }
-type Method = "paystack" | "office_cash";
+type Method = "paystack" | "office_cash" | "bank_transfer";
 
 /** Step 2 of 3: check the order and pay. The order is only created when the customer taps pay, and the progress screen only appears once it is paid. */
 export default function Review() {
@@ -124,7 +124,7 @@ export default function Review() {
         created.current.method = method;
       }
       const id = created.current.id;
-      if (method === "office_cash") {
+      if (method === "office_cash" || method === "bank_transfer") {
         router.dismissAll();
         router.push({ pathname: "/order/[id]", params: { id } });
         return;
@@ -191,7 +191,7 @@ export default function Review() {
         <Button
           title={unconfirmed ? "Try payment again" : label}
           variant="accent"
-          arrow={method === "office_cash"}
+          arrow={method !== "paystack"}
           onPress={pay}
           busy={busy === "pay"}
           disabled={!quote || !!quoteError || busy === "check"}
@@ -328,8 +328,8 @@ export default function Review() {
         </Text>
         <Choice
           icon="credit-card"
-          label="Card or bank transfer"
-          sub="Secure payment with Paystack"
+          label="Card (Paystack)"
+          sub="Secure online payment. A small fee applies."
           on={method === "paystack"}
           onPress={() => setMethod("paystack")}
         />
@@ -340,6 +340,13 @@ export default function Review() {
           on={method === "office_cash"}
           onPress={() => setMethod("office_cash")}
         />
+        <Choice
+          icon="credit-card"
+          label="Bank transfer"
+          sub="No fee. We confirm it once the money arrives."
+          on={method === "bank_transfer"}
+          onPress={() => setMethod("bank_transfer")}
+        />
       </View>
 
       {quote ? (
@@ -348,7 +355,7 @@ export default function Review() {
             You will earn {formatNaira(quote.savings_kobo)} savings on this
             order.
             {method === "paystack"
-              ? " Paid orders cannot be cancelled or refunded."
+              ? " Once paid, an order cannot be cancelled. If something is wrong with it, tell us in the app and we will make it right."
               : ""}
           </Body>
         </Card>

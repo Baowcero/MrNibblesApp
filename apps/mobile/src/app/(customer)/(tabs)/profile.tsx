@@ -287,6 +287,13 @@ export default function Profile() {
           value="Change your password"
           onPress={() => router.push("/change-password")}
         />
+        <Divider />
+        <InfoRow
+          icon="trash-2"
+          label="Account"
+          value="Delete my account"
+          onPress={() => router.push("/delete-account")}
+        />
       </Card>
 
       <View style={{ marginTop: 4 }}>

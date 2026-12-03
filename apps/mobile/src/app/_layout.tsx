@@ -12,6 +12,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/figtree";
 import { SessionProvider, useSession } from "@/lib/session";
+import { onPushTap, registerPush } from "@/lib/push";
 import { AnimatedSplash } from "@/components/splash";
 import { color } from "@/theme";
 
@@ -21,6 +22,21 @@ function Routes() {
   const { user, loading } = useSession();
   const router = useRouter();
   const wasIn = useRef(false);
+  const userId = user?.id;
+  // Give this phone's push token to the server once someone is signed in; open the order when a push is tapped.
+  useEffect(() => {
+    if (userId) void registerPush();
+  }, [userId]);
+  useEffect(
+    () =>
+      onPushTap((target) => {
+        const [kind, id] = target.split(":");
+        if (kind === "order" && id && user?.roles.includes("customer")) {
+          router.push({ pathname: "/order/[id]", params: { id } });
+        }
+      }),
+    [router, user?.roles],
+  );
   // After logging out the signed-in screens disappear; send the person to the login screen explicitly.
   useEffect(() => {
     if (user) {

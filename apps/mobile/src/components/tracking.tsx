@@ -12,13 +12,13 @@ const PICKUP = ['placed', 'paid', 'assigned', 'ready', 'collected'];
 // Each step is named for what happened, not for the order's status at that moment (so "placed" never reads as "waiting for payment" after paying).
 const LABEL: Record<string, string> = {
   placed: 'Order placed', paid: 'Payment received', assigned: 'Assigned to distributor', out_for_delivery: 'On the way',
-  delivered: 'Delivered', ready: 'Ready for pickup', collected: 'Collected', delivery_failed: 'Delivery failed',
+  delivered: 'Delivered', ready: 'Ready for pickup', collected: 'Collected', delivery_failed: 'Delivery failed', cancelled: 'Cancelled',
 };
 const HINT: Record<string, string> = {
   paid: 'Waiting for your payment', assigned: 'We bake and pack your bread', out_for_delivery: 'You will get a notification',
   delivered: 'A delivery photo will be saved here', ready: 'You will get a notification', collected: 'Collect it at the bakery',
 };
-export const TERMINAL = ['delivered', 'collected', 'delivery_failed'];
+export const TERMINAL = ['delivered', 'collected', 'delivery_failed', 'cancelled'];
 
 export function buildSteps(status: string, fulfilment: 'delivery' | 'pickup', events: Ev[]): Step[] {
   const sorted = [...events].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());

@@ -14,7 +14,7 @@ const ICON: Record<string, [IconName, string, string]> = {
 
 export default function Notifications() {
   const router = useRouter();
-  const q = useQuery<{ data: N[]; unread: number }>('notifications');
+  const q = useQuery<{ data: N[]; unread: number }>('notifications', { live: true });
   const [seen, setSeen] = useState<Set<string>>(new Set()); // shown as read straight away
 
   function open(n: N) {

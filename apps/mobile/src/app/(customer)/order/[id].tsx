@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { api, errorText } from "@/lib/api";
 import { useQuery } from "@/lib/use-query";
@@ -55,7 +55,7 @@ interface Detail {
   paystack_fee_kobo: number;
   total_kobo: number;
   savings_kobo: number;
-  payment: { method: "paystack" | "office_cash"; status: string } | null;
+  payment: { method: "paystack" | "office_cash" | "bank_transfer"; status: string } | null;
   timeline: Ev[];
 }
 const CAN_REPORT = [
@@ -88,7 +88,9 @@ function hero(o: Detail): { kicker: string; big: string; line: string } {
         line:
           o.payment?.method === "office_cash"
             ? "Bring the cash to the office and we will confirm it."
-            : "Pay now to confirm your order.",
+            : o.payment?.method === "bank_transfer"
+              ? "Make the transfer and we will confirm it once the money arrives."
+              : "Pay now to confirm your order.",
       };
     case "paid":
       return {
@@ -141,6 +143,12 @@ function hero(o: Detail): { kicker: string; big: string; line: string } {
         big: "Delivery failed",
         line: "We could not deliver this order. We will be in touch.",
       };
+    case "cancelled":
+      return {
+        kicker: "Cancelled",
+        big: o.order_no,
+        line: "This order was cancelled. You were not charged.",
+      };
     default:
       return { kicker: titleCase(o.status), big: o.order_no, line: "" };
   }
@@ -149,7 +157,7 @@ function hero(o: Detail): { kicker: string; big: string; line: string } {
 export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const q = useQuery<Detail>(id ? `orders/${id}` : null);
+  const q = useQuery<Detail>(id ? `orders/${id}` : null, { live: true });
   const o = q.data;
   const [checking, setChecking] = useState(false);
   const alive = useRef(true);
@@ -239,13 +247,32 @@ export default function OrderDetail() {
       }
       return "Paystack has not confirmed a payment for this order yet. If you just paid, wait a few seconds and try again.";
     });
-  const switchMethod = (m: "paystack" | "office_cash") =>
+  const switchMethod = (m: "paystack" | "office_cash" | "bank_transfer") =>
     run("switch", async () => {
       await api(`orders/${id}/payment-method`, { body: { payment_method: m } });
       return m === "office_cash"
         ? "Okay. Pay cash at the office and we will mark it paid."
-        : undefined;
+        : m === "bank_transfer"
+          ? "Okay. Make the bank transfer and we will mark it paid once it arrives."
+          : undefined;
     });
+  const cancelOrder = () =>
+    Alert.alert(
+      "Cancel this order?",
+      "You have not paid yet, so nothing will be charged. You can place a new order any time before closing.",
+      [
+        { text: "Keep order", style: "cancel" },
+        {
+          text: "Cancel order",
+          style: "destructive",
+          onPress: () =>
+            void run("cancel", async () => {
+              await api(`orders/${id}/cancel`, { body: {} });
+              return "Order cancelled.";
+            }),
+        },
+      ],
+    );
   const report = () =>
     run("report", async () => {
       await api(`orders/${id}/issues`, {
@@ -397,15 +424,20 @@ export default function OrderDetail() {
               checking={checking}
               onPay={payOnline}
               onCheck={checkPaid}
-              onSwitch={() =>
-                switchMethod(
-                  o.payment?.method === "paystack" ? "office_cash" : "paystack",
-                )
-              }
+              onSwitch={switchMethod}
+            />
+          )}
+          {unpaid && o.payment && (
+            <Button
+              title="Cancel this order"
+              variant="ghost"
+              onPress={cancelOrder}
+              busy={busy === "cancel"}
+              disabled={busy !== null && busy !== "cancel"}
             />
           )}
 
-          {o.status !== "placed" && (
+          {o.status !== "placed" && o.status !== "cancelled" && (
             <Card style={{ gap: 16 }}>
               <Row>
                 <H2>Order progress</H2>
@@ -472,7 +504,7 @@ export default function OrderDetail() {
             {o.payment ? (
               <Row style={{ justifyContent: "flex-start" }}>
                 <Badge
-                  text={`${o.payment.method === "paystack" ? "Online" : "Cash"} · ${o.payment.status === "succeeded" ? "Paid" : titleCase(o.payment.status)}`}
+                  text={`${o.payment.method === "paystack" ? "Online" : o.payment.method === "bank_transfer" ? "Transfer" : "Cash"} · ${o.payment.status === "succeeded" ? "Paid" : titleCase(o.payment.status)}`}
                   tone={o.payment.status === "succeeded" ? "ok" : "warn"}
                 />
               </Row>

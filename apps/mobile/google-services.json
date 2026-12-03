@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "494894499911",
+    "project_id": "mr-nibbles",
+    "storage_bucket": "mr-nibbles.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:494894499911:android:a9fd79b1b51985f818c962",
+        "android_client_info": {
+          "package_name": "com.mrnibbles.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBmR59I0QL9Xz9nJMXv8sIOpRGmm08v9Nk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
