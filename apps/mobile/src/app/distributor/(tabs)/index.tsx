@@ -1,6 +1,6 @@
 import { Linking, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { formatDate } from '@/lib/format';
+import { formatDate, loafCount } from '@/lib/format';
 import { dayKind, itemsText, mapsUrl, type DeliveryView, useDeliveries } from '@/lib/deliveries';
 import { DayStrip } from '@/components/day-strip';
 import { Badge, Body, Button, Card, ErrorNote, H2, Icon, Loading, Row, Screen, SectionHead } from '@/components/ui';
@@ -72,7 +72,7 @@ export default function DeliveriesTab() {
           <Card tone="dark" style={{ gap: 14 }}>
             <Row>
               <Text style={[{ fontFamily: font.display, fontSize: 19, color: '#fff' }, tnum]}>{future ? `${list.length} deliveries` : `${done.length} of ${list.length} delivered`}</Text>
-              <Text style={[{ fontFamily: font.bold, fontSize: 15, color: color.orange }, tnum]}>{future ? `${list.reduce((n, d) => n + d.bread_count, 0)} loaves` : `${todo.length} left`}</Text>
+              <Text style={[{ fontFamily: font.bold, fontSize: 15, color: color.orange }, tnum]}>{future ? loafCount(list.reduce((n, d) => n + d.bread_count, 0)) : `${todo.length} left`}</Text>
             </Row>
             <View style={{ flexDirection: 'row', gap: 4 }}>
               {list.map((d) => (

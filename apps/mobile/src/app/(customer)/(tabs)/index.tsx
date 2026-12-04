@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { useQuery } from '@/lib/use-query';
+import { useUnread } from '@/lib/live';
 import { countdown, formatDate, greeting } from '@/lib/format';
 import { OrderCard, type OrderRow } from '@/components/order-card';
 import { Avatar, Body, Button, Card, ErrorNote, H2, Icon, IconButton, Loading, ORDER_STATUS, Row, Screen, SectionHead } from '@/components/ui';
@@ -13,6 +14,7 @@ interface Booking { delivery_date: string; is_same_day: boolean; seconds_until_c
 export default function Home() {
   const { user, reload } = useSession();
   const router = useRouter();
+  const unread = useUnread();
   const booking = useQuery<Booking>('booking/status');
   const active = user?.customer?.status === 'active';
   const orders = useQuery<{ data: OrderRow[] }>(active ? 'orders?limit=3' : null, { live: true });
@@ -41,7 +43,7 @@ export default function Home() {
             <Text style={{ fontFamily: font.display, fontSize: 21, color: color.navy, letterSpacing: -0.4 }} numberOfLines={1}>{name}</Text>
           </View>
         </View>
-        <IconButton name="bell" label="Notifications" onPress={() => router.push('/notifications')} />
+        <IconButton name="bell" label="Notifications" badge={unread} onPress={() => router.push('/notifications')} />
       </Row>
 
       {status === 'pending_approval' && <Card tone="warn"><H2>Waiting for approval</H2><Body>Our team is checking your account. You will get a notification as soon as you can order.</Body></Card>}
@@ -61,7 +63,7 @@ export default function Home() {
               {booking.data.is_same_day && !closed ? countdown(left) : formatDate(booking.data.delivery_date)}
             </Text>
             <Text style={{ fontFamily: font.body, fontSize: 14.5, lineHeight: 21, color: '#dbe4fa' }}>
-              {closed ? `Booking for today is closed. Your order will go out on ${formatDate(booking.data.delivery_date)}.` : booking.data.message}
+              {closed || !booking.data.is_same_day ? `Booking for today is closed. Your order will go out on ${formatDate(booking.data.delivery_date)}.` : booking.data.message}
             </Text>
             <Button title="Order bread" variant="accent" arrow onPress={() => router.push('/new-order')} style={{ marginTop: 14 }} />
           </View>

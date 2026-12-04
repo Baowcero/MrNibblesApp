@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { formatDate, formatNaira } from '@/lib/format';
+import { formatDate, formatNaira, loafCount } from '@/lib/format';
 import { Badge, Card, Icon, ORDER_STATUS, Row } from '@/components/ui';
 import { color, font, tnum } from '@/theme';
 
@@ -17,7 +17,7 @@ export function OrderCard({ o, onPress }: { o: OrderRow; onPress: () => void }) 
         <Row>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icon name="calendar" size={14} tint={color.muted} />
-            <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted }}>{o.bread_count} loaves · {formatDate(o.delivery_date)}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted }}>{loafCount(o.bread_count)} · {formatDate(o.delivery_date)}</Text>
           </View>
           <Text style={[{ fontFamily: font.display, fontSize: 18, color: color.navy }, tnum]}>{formatNaira(o.total_kobo)}</Text>
         </Row>

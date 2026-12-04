@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { Animated, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@/lib/use-query";
-import { formatDate, formatNaira } from "@/lib/format";
+import { formatDate, formatNaira, loafCount } from "@/lib/format";
 import {
   Body,
   Button,
@@ -229,7 +229,7 @@ export default function PaymentConfirmed() {
                       : "Paystack (online)"
                 }
               />
-              <Receipt label="Bread" value={`${loaves} loaves`} />
+              <Receipt label="Bread" value={loafCount(loaves)} />
               {o.savings_kobo > 0 ? (
                 <Receipt
                   label="Savings added"

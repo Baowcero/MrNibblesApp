@@ -211,18 +211,43 @@ export const IconButton = ({
   name,
   label,
   onPress,
+  badge = 0,
 }: {
   name: IconName;
   label: string;
   onPress: () => void;
+  /** A count shown on the corner, like unread notifications. Hidden at 0. */
+  badge?: number;
 }) => (
   <Pressable
     accessibilityRole="button"
-    accessibilityLabel={label}
+    accessibilityLabel={badge > 0 ? `${label}, ${badge} unread` : label}
     onPress={onPress}
     style={s.iconBtn}
   >
     <Icon name={name} size={20} />
+    {badge > 0 ? (
+      <View
+        style={{
+          position: "absolute",
+          top: -4,
+          right: -4,
+          minWidth: 20,
+          height: 20,
+          borderRadius: 10,
+          paddingHorizontal: 5,
+          backgroundColor: color.orange,
+          borderWidth: 2,
+          borderColor: color.cream,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ fontFamily: font.bold, fontSize: 11, color: "#fff" }}>
+          {badge > 9 ? "9+" : badge}
+        </Text>
+      </View>
+    ) : null}
   </Pressable>
 );
 export function Avatar({

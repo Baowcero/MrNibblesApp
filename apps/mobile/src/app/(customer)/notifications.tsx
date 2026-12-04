@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from '@/lib/api';
 import { useQuery } from '@/lib/use-query';
+import { bumpUnread } from '@/lib/live';
 import { formatDateTime } from '@/lib/format';
 import { Body, Card, ErrorNote, H1, Icon, Loading, Screen, TopBar, type IconName } from '@/components/ui';
 import { color, font } from '@/theme';
@@ -20,6 +21,7 @@ export default function Notifications() {
   function open(n: N) {
     if (!n.read && !seen.has(n.id)) {
       setSeen((s) => new Set(s).add(n.id));
+      bumpUnread(-1);
       void api(`notifications/${n.id}/read`, { method: 'POST', body: {} }).catch(() => undefined);
     }
     const [kind, id] = n.target?.split(':') ?? [];

@@ -3,6 +3,7 @@ export function formatNaira(kobo: number | null | undefined) {
   return `₦${naira.toLocaleString('en-NG', { minimumFractionDigits: Number.isInteger(naira) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 export const titleCase = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+export const loafCount = (n: number) => `${n} ${n === 1 ? 'loaf' : 'loaves'}`;
 export function formatDate(ymd: string) {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { api } from '@/lib/api';
-import { emitLive } from '@/lib/live';
+import { emitLive, setUnread } from '@/lib/live';
 import { useSession } from '@/lib/session';
 
 const EVERY_MS = 15_000;
@@ -17,7 +17,8 @@ export function LiveSync() {
 
   const check = useCallback(async () => {
     try {
-      const r = await api<{ data: N[] }>('notifications');
+      const r = await api<{ data: N[]; unread: number }>('notifications');
+      setUnread(r.unread);
       const top = r.data[0]?.id ?? null;
       if (last.current === undefined) { last.current = top; return; }
       if (top === last.current) return;
