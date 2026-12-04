@@ -20,10 +20,13 @@ export class PushSender {
       return (this.messaging = null);
     }
     try {
-      const name = 'firebase-admin';
-      const admin: any = (await import(name)).default;
-      const app = admin.apps.length ? admin.app() : admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
-      return (this.messaging = app.messaging());
+      // Names kept in variables so the API still builds where firebase-admin is not installed (dev mode).
+      const appPkg = 'firebase-admin/app';
+      const messagingPkg = 'firebase-admin/messaging';
+      const { initializeApp, getApps, cert }: any = await import(appPkg);
+      const { getMessaging }: any = await import(messagingPkg);
+      const app = getApps().length ? getApps()[0] : initializeApp({ credential: cert(JSON.parse(raw)) });
+      return (this.messaging = getMessaging(app));
     } catch (e) {
       this.log.error(`Could not start Firebase (is firebase-admin installed?): ${(e as Error).message}`);
       return (this.messaging = null);

@@ -87,7 +87,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       const customers = await this.prisma.customer.findMany({
         where: {
           status: 'active', userId: { not: null }, user: { isActive: true },
-          orders: { none: { deliveryDate: new Date(`${r.deliveryDate}T00:00:00Z`) } },
+          orders: { none: { deliveryDate: new Date(`${r.deliveryDate}T00:00:00Z`), status: { not: 'cancelled' } } },
         },
         select: { userId: true },
       });
