@@ -35,7 +35,7 @@ export class BookingService {
       delivery_window: { start: n.deliveryStart, end: n.deliveryEnd },
       message: n.isToday
         ? `Order before ${n.closesAt.toLocaleTimeString('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' })} for delivery today between ${n.deliveryStart} and ${n.deliveryEnd}.`
-        : `Booking for today is closed. Your order will go out on ${n.date}.`,
+        : `Booking for today is closed. Your order will go out on ${new Date(`${n.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}.`,
     };
   }
 }
