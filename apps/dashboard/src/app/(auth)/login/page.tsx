@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icons';
 import { Button, ErrorNote, Input } from '@/components/ui';
@@ -12,6 +12,9 @@ export default function LoginPage() {
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('idle') === '1') setError('You were signed out after 60 seconds of inactivity. Log in to continue.');
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

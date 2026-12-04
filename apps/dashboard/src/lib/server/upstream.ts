@@ -1,16 +1,25 @@
 import { cookies } from 'next/headers';
+import { IDLE_SECONDS } from '@/lib/idle';
 
 export const API_URL = process.env.API_URL ?? 'http://localhost:4000';
 export const ACCESS = 'mn_access';
 export const REFRESH = 'mn_refresh';
+/** Short-lived marker that means "the person was active a moment ago". When it expires the session is over. */
+export const ACTIVE = 'mn_active';
 
 export type Tokens = { access_token: string; refresh_token: string; expires_in: number };
 type Jar = Awaited<ReturnType<typeof cookies>>;
 
 const secure = process.env.NODE_ENV === 'production';
 
+export function touchActive(jar: Jar) {
+  // A little longer than the page's own timer, so the page always signs out first and the cookie is the backstop.
+  jar.set(ACTIVE, '1', { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: IDLE_SECONDS + 20 });
+}
+
 export function setAuthCookies(jar: Jar, t: Tokens) {
   const base = { httpOnly: true, sameSite: 'lax' as const, secure, path: '/' };
+  touchActive(jar);
   jar.set(ACCESS, t.access_token, { ...base, maxAge: Math.max(60, t.expires_in - 30) });
   jar.set(REFRESH, t.refresh_token, { ...base, maxAge: 30 * 86_400 });
 }
@@ -18,6 +27,7 @@ export function setAuthCookies(jar: Jar, t: Tokens) {
 export function clearAuthCookies(jar: Jar) {
   jar.delete(ACCESS);
   jar.delete(REFRESH);
+  jar.delete(ACTIVE);
 }
 
 // Several requests can find the access token expired at the same moment. They share one refresh, because the
@@ -56,6 +66,15 @@ export async function callApi(
   const jar = await cookies();
   const refresh = jar.get(REFRESH)?.value;
   let access = jar.get(ACCESS)?.value;
+
+  // Idle too long: end the session on the server as well, so the old token cannot be used again.
+  if (refresh && !jar.get(ACTIVE)?.value) {
+    await fetch(`${API_URL}/v1/auth/logout`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: refresh }),
+    }).catch(() => undefined);
+    clearAuthCookies(jar);
+    return unauthorized();
+  }
 
   const refreshNow = async () => {
     if (!refresh) return null;
