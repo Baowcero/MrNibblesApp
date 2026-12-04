@@ -31,7 +31,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ico
           return (
             <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: focused }} onPress={onPress}
               style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, minWidth: 56, paddingHorizontal: focused ? 18 : 0, borderRadius: 23, backgroundColor: focused ? color.side2 : 'transparent' }}>
+              <View key={focused ? 'on' : 'off'} style={{ overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, minWidth: 56, paddingHorizontal: focused ? 18 : 0, borderRadius: 23, backgroundColor: focused ? color.side2 : 'transparent' }}>
                 {icons?.[route.name] ? <Feather name={icons[route.name]!} size={21} color={tint} /> : ICONS[route.name]?.(tint)}
                 {focused ? <Text style={{ fontFamily: font.bold, fontSize: 15, color: '#fff' }}>{label}</Text> : null}
               </View>
