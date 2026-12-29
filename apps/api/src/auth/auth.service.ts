@@ -219,21 +219,54 @@ export class AuthService {
     return customer;
   }
 
-  private async assertArea(areaId: string) {
-    const area = await this.prisma.area.findUnique({ where: { id: areaId } });
-    if (!area) throw new AppError(400, 'area_not_found', 'Choose an area from the list');
+  private async resolveArea(areaId?: string, areaName?: string, requireActive = false) {
+    if (areaId) {
+      const area = requireActive
+        ? await this.prisma.area.findFirst({ where: { id: areaId, isActive: true } })
+        : await this.prisma.area.findUnique({ where: { id: areaId } });
+      if (!area) {
+        throw new AppError(
+          400,
+          requireActive ? 'invalid_area' : 'area_not_found',
+          requireActive ? 'Choose a delivery area from the list' : 'Choose an area from the list',
+        );
+      }
+      return area;
+    }
+    if (areaName !== undefined) {
+      const name = areaName.trim().replace(/\s+/g, ' ');
+      if (name.length < 2 || name.length > 80) {
+        throw new AppError(400, 'invalid_area', 'Enter a valid area name (2 to 80 characters)');
+      }
+      const existing = await this.prisma.area.findFirst({
+        where: { name: { equals: name, mode: 'insensitive' } },
+      });
+      if (existing) return existing;
+      try {
+        return await this.prisma.area.create({ data: { name } });
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          const retry = await this.prisma.area.findFirst({
+            where: { name: { equals: name, mode: 'insensitive' } },
+          });
+          if (retry) return retry;
+        }
+        throw e;
+      }
+    }
+    throw new AppError(400, 'area_required', 'Choose or enter a delivery area');
   }
 
   async addLocation(userId: string, dto: LocationDto) {
     const customer = await this.myCustomer(userId);
-    await this.assertArea(dto.area_id);
+    const area = await this.resolveArea(dto.area_id, dto.area_name);
     await this.prisma.$transaction(async (tx) => {
       const active = await tx.customerLocation.count({ where: { customerId: customer.id, isActive: true } });
       if (active >= 5) throw new AppError(409, 'too_many_locations', 'You can save up to 5 addresses. Remove one first.');
       const makeDefault = dto.is_default === true || active === 0;
       if (makeDefault) await tx.customerLocation.updateMany({ where: { customerId: customer.id }, data: { isDefault: false } });
       await tx.customerLocation.create({
-        data: { customerId: customer.id, label: dto.label.trim(), address: dto.address.trim(), areaId: dto.area_id, isDefault: makeDefault },
+        data: { customerId: customer.id, label: dto.label.trim(), address: dto.address.trim(), areaId: area.id, isDefault: makeDefault },
       });
     });
     return this.me(userId);
@@ -243,7 +276,7 @@ export class AuthService {
     const customer = await this.myCustomer(userId);
     const loc = await this.prisma.customerLocation.findFirst({ where: { id, customerId: customer.id, isActive: true } });
     if (!loc) throw new AppError(404, 'location_not_found', 'Address not found');
-    if (dto.area_id) await this.assertArea(dto.area_id);
+    const area = dto.area_id || dto.area_name !== undefined ? await this.resolveArea(dto.area_id, dto.area_name) : null;
     await this.prisma.$transaction(async (tx) => {
       // There is always one default address, so a request to un-default the current one is ignored.
       if (dto.is_default === true) await tx.customerLocation.updateMany({ where: { customerId: customer.id }, data: { isDefault: false } });
@@ -252,7 +285,7 @@ export class AuthService {
         data: {
           ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
           ...(dto.address !== undefined ? { address: dto.address.trim() } : {}),
-          ...(dto.area_id ? { areaId: dto.area_id } : {}),
+          ...(area ? { areaId: area.id } : {}),
           ...(dto.is_default === true ? { isDefault: true } : {}),
         },
       });
@@ -315,8 +348,7 @@ export class AuthService {
     if (!dto.claim_customer_id && !dto.business_name?.trim()) {
       throw new AppError(400, 'business_required', 'Choose your business from the list or enter its name');
     }
-    const area = await this.prisma.area.findFirst({ where: { id: dto.area_id, isActive: true } });
-    if (!area) throw new AppError(400, 'invalid_area', 'Choose a delivery area from the list');
+    const area = await this.resolveArea(dto.area_id, dto.area_name, true);
 
     const passwordHash = await argon2.hash(dto.password);
 

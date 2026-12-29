@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, ParseUUIDPipe, Post, Param, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, ParseUUIDPipe, Patch, Post, Param, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.js';
-import { ListCustomersDto, RejectCustomerDto } from './customers.dto.js';
+import { ListCustomersDto, RejectCustomerDto, UpdateCustomerDto } from './customers.dto.js';
 import { StaffCustomersService } from './customers.service.js';
 
 @Roles('sales', 'ceo')
@@ -17,6 +17,16 @@ export class StaffCustomersController {
   @Get(':id')
   detail(@Param('id', ParseUUIDPipe) id: string) {
     return this.customers.detail(id);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCustomerDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.customers.update(id, user.id, dto.business_name, req.ip);
   }
 
   @Get()

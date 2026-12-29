@@ -36,7 +36,8 @@ export class UpdateProfileDto {
 export class LocationDto {
   @IsString() @MinLength(1) @MaxLength(40) label!: string;
   @IsString() @MinLength(5) @MaxLength(200) address!: string;
-  @IsUUID() area_id!: string;
+  @IsOptional() @IsUUID() area_id?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) area_name?: string;
   @IsOptional() @IsBoolean() is_default?: boolean;
 }
 
@@ -44,6 +45,7 @@ export class UpdateLocationDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(40) label?: string;
   @IsOptional() @IsString() @MinLength(5) @MaxLength(200) address?: string;
   @IsOptional() @IsUUID() area_id?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) area_name?: string;
   @IsOptional() @IsBoolean() is_default?: boolean;
 }
 
@@ -57,7 +59,8 @@ export class SignupDto {
   @IsOptional() @IsUUID() claim_customer_id?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) business_name?: string;
   @IsString() @MinLength(5) @MaxLength(255) address!: string;
-  @IsUUID() area_id!: string;
+  @IsOptional() @IsUUID() area_id?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) area_name?: string;
 }
 
 export class BusinessSearchDto {

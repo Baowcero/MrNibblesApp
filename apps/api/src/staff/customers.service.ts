@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { queueNotification } from '../notifications/queue.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { nameKey } from './customer-import.js';
 import type { ListCustomersDto } from './customers.dto.js';
 
 const PAID_STATUSES = ['paid', 'assigned', 'out_for_delivery', 'delivered', 'ready', 'collected'] as const;
@@ -157,6 +158,49 @@ export class StaffCustomersService {
         payment_status: o.payments[0]?.status ?? null,
       })),
     };
+  }
+
+  async update(id: string, actorId: string, businessName: string, ip?: string) {
+    const name = businessName.trim().replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 120) {
+      throw new AppError(400, 'invalid_business_name', 'Business name must be between 2 and 120 characters');
+    }
+    const customer = await this.prisma.customer.findUnique({ where: { id } });
+    if (!customer) throw new AppError(404, 'customer_not_found', 'Customer not found');
+    if (customer.businessName === name) {
+      return { id: customer.id, business_name: customer.businessName };
+    }
+
+    const key = nameKey(name);
+    const duplicate = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM customers
+      WHERE id <> ${id}::uuid
+        AND lower(regexp_replace(btrim(business_name), '[[:space:]]+', ' ', 'g')) = ${key}
+      LIMIT 1
+    `;
+    if (duplicate.length > 0) {
+      throw new AppError(409, 'business_name_taken', 'Another customer already uses this business name');
+    }
+
+    await this.prisma.customer.update({ where: { id }, data: { businessName: name } });
+    await this.audit.log({
+      actorUserId: actorId,
+      action: 'customer.rename',
+      entityType: 'customer',
+      entityId: id,
+      before: { business_name: customer.businessName },
+      after: { business_name: name },
+      ip,
+    });
+    if (customer.userId && nameKey(customer.businessName) !== key) {
+      await queueNotification(this.prisma, {
+        userId: customer.userId,
+        type: 'account_update',
+        title: 'Business name updated',
+        body: `Your business name is now ${name}.`,
+      });
+    }
+    return { id, business_name: name };
   }
 
   approve(id: string, actorId: string, ip?: string) {

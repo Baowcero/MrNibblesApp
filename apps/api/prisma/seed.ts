@@ -1,6 +1,6 @@
 // prisma/seed.ts  (run with: npx prisma db seed)
-// Loads roles, products, areas, raw materials and the 75 known customers as 'unclaimed'
-// records. Customers sign up themselves with their own phone, pick their business, and staff approve.
+// Loads roles, products, areas, raw materials and known customers (including area names that are
+// also business names) as 'unclaimed' records. Customers sign up themselves, pick their business, and staff approve.
 import { PrismaClient, RoleCode } from '@prisma/client';
 import argon2 from 'argon2';
 import data from './seed-data.json' with { type: 'json' };
@@ -55,20 +55,24 @@ async function main() {
     });
   }
 
-  // Pre-loaded customers have no user yet. They claim their record at sign-up.
-  for (const c of data.customers) {
-    const exists = await prisma.customer.findFirst({
-      where: { businessName: c.businessName },
+  // Pre-loaded customers (including area names that double as business names) have no user yet.
+  // They claim their record at sign-up. Compare case-insensitively and ignore extra spaces.
+  const nameKey = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  const existingCustomers = await prisma.customer.findMany({ select: { businessName: true } });
+  const existingKeys = new Set(existingCustomers.map((c) => nameKey(c.businessName)));
+  const preloadNames = [...data.customers.map((c) => c.businessName), ...data.areas];
+  for (const raw of preloadNames) {
+    const businessName = raw.trim().replace(/\s+/g, ' ');
+    const key = nameKey(businessName);
+    if (!businessName || existingKeys.has(key)) continue;
+    await prisma.customer.create({
+      data: {
+        businessName,
+        status: 'unclaimed',
+        source: 'import',
+      },
     });
-    if (!exists) {
-      await prisma.customer.create({
-        data: {
-          businessName: c.businessName,
-          status: 'unclaimed',
-          source: 'import',
-        },
-      });
-    }
+    existingKeys.add(key);
   }
 
   // First CEO account so someone can approve customers. Set SEED_CEO_PHONE and SEED_CEO_PASSWORD

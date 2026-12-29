@@ -3,10 +3,10 @@ import { Alert, Pressable, Switch, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { api, errorText } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { AreaInput, areaPayload, type AreaOption } from '@/components/area-input';
 import { Body, Button, ErrorNote, H1, Input, Row, Screen, TopBar } from '@/components/ui';
 import { color, font } from '@/theme';
 
-interface Area { id: string; name: string }
 const LABELS = ['Shop', 'Home', 'Office'];
 
 /** Add a delivery address, or edit one when opened with an id. */
@@ -17,22 +17,24 @@ export default function AddressScreen() {
   const existing = id ? user?.locations?.find((l) => l.id === id) : undefined;
   const count = user?.locations?.length ?? 0;
 
-  const [areas, setAreas] = useState<Area[]>([]);
+  const [areas, setAreas] = useState<AreaOption[]>([]);
   const [label, setLabel] = useState(existing?.label ?? '');
   const [address, setAddress] = useState(existing?.address ?? '');
-  const [areaId, setAreaId] = useState(existing?.area.id ?? '');
+  const [areaText, setAreaText] = useState(existing?.area.name ?? '');
   const [isDefault, setIsDefault] = useState(existing?.is_default ?? count === 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { void api<{ data: Area[] }>('areas', { auth: false }).then((r) => setAreas(r.data)).catch(() => undefined); }, []);
+  useEffect(() => { void api<{ data: AreaOption[] }>('areas', { auth: false }).then((r) => setAreas(r.data)).catch(() => undefined); }, []);
 
-  const ready = label.trim().length >= 1 && address.trim().length >= 5 && !!areaId;
+  const area = areaPayload(areas, areaText);
+  const ready = label.trim().length >= 1 && address.trim().length >= 5 && !!area;
 
   async function save() {
+    if (!area) return;
     setBusy(true); setError(null);
     try {
-      const body = { label: label.trim(), address: address.trim(), area_id: areaId, ...(isDefault ? { is_default: true } : {}) };
+      const body = { label: label.trim(), address: address.trim(), ...area, ...(isDefault ? { is_default: true } : {}) };
       if (existing) await api(`me/locations/${existing.id}`, { method: 'PATCH', body });
       else await api('me/locations', { method: 'POST', body });
       await reload();
@@ -74,17 +76,7 @@ export default function AddressScreen() {
 
       <Input label="Street and landmark" icon="map-pin" value={address} onChangeText={setAddress} placeholder="House or shop number, street, landmark" multiline maxLength={200} />
 
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontFamily: font.semi, fontSize: 13.5, color: color.navy }}>Area</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {areas.map((a) => (
-            <Pressable key={a.id} accessibilityRole="radio" accessibilityState={{ selected: areaId === a.id }} onPress={() => setAreaId(a.id)}
-              style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: areaId === a.id ? color.side2 : '#fff', borderWidth: 1, borderColor: areaId === a.id ? color.side2 : color.line }}>
-              <Text style={{ fontFamily: font.semi, color: areaId === a.id ? '#fff' : color.navy }}>{a.name}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+      <AreaInput areas={areas} value={areaText} onChangeText={setAreaText} />
 
       <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 14 }}>
         <Row>

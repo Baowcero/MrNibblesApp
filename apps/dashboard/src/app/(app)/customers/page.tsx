@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { formatDate, formatDateTime, formatNaira, formatNumber } from '@/lib/format';
 import { useQuery } from '@/lib/use-query';
@@ -51,8 +51,10 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Customer | null>(null);
+  const [editing, setEditing] = useState<Customer | null>(null);
   const [importing, setImporting] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [profileRev, setProfileRev] = useState(0);
   const [page, setPage] = useState(1);
   const summary = useQuery<Summary>('staff/customers/summary');
 
@@ -90,7 +92,7 @@ export default function CustomersPage() {
   const reset = () => { setQ(''); setStatus(''); setSince(''); };
 
   const sm = summary.data;
-  const panel = openId ? <ProfilePanel id={openId} onClose={() => setOpenId(null)} onChanged={refresh} onReject={(c) => setRejecting(c)} /> : null;
+  const panel = openId ? <ProfilePanel id={openId} rev={profileRev} onClose={() => setOpenId(null)} onChanged={refresh} onEdit={(c) => setEditing(c)} onReject={(c) => setRejecting(c)} /> : null;
 
   return (
     <>
@@ -149,6 +151,7 @@ export default function CustomersPage() {
       </div>
       {!wide && <Drawer open={!!openId} onClose={() => setOpenId(null)} title="Customer profile"><div className="space-y-5">{panel}</div></Drawer>}
 
+      <EditNameModal key={editing ? `${editing.id}:${editing.business_name}` : 'closed'} customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); setProfileRev((r) => r + 1); refresh(); }} />
       <RejectModal customer={rejecting} onClose={() => setRejecting(null)} onDone={() => { setRejecting(null); refresh(); }} />
       <ImportModal open={importing} onClose={() => setImporting(false)} onDone={() => { setImporting(false); refresh(); }} />
     </>
@@ -159,10 +162,17 @@ function Line({ k, v }: { k: string; v: string }) {
   return <div className="flex justify-between gap-4 py-2 text-sm"><span className="text-muted">{k}</span><b className="text-right tnum">{v}</b></div>;
 }
 
-function ProfilePanel({ id, onClose, onChanged, onReject }: { id: string; onClose: () => void; onChanged: () => void; onReject: (c: Customer) => void }) {
+function ProfilePanel({ id, rev, onClose, onChanged, onEdit, onReject }: { id: string; rev: number; onClose: () => void; onChanged: () => void; onEdit: (c: Customer) => void; onReject: (c: Customer) => void }) {
   const toast = useToast();
   const q = useQuery<Profile>(`staff/customers/${id}`);
   const [busy, setBusy] = useState(false);
+  const prevRev = useRef(rev);
+  useEffect(() => {
+    if (prevRev.current !== rev) {
+      prevRev.current = rev;
+      void q.reload();
+    }
+  }, [rev, q]);
   const c = q.data && q.data.id === id ? q.data : null;
 
   async function act(action: 'approve' | 'suspend') {
@@ -202,8 +212,11 @@ function ProfilePanel({ id, onClose, onChanged, onReject }: { id: string; onClos
         </div>
         <div className="mt-4 flex items-center gap-4">
           <Avatar name={c.business_name} size={64} />
-          <div className="min-w-0">
-            <p className="text-xl leading-tight font-bold">{c.business_name}</p>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xl leading-tight font-bold">{c.business_name}</p>
+              <button onClick={() => onEdit(c)} aria-label="Edit business name" title="Edit business name" className="shrink-0 rounded-lg p-1 text-muted hover:bg-cream-2 hover:text-navy"><Icon name="edit" size={16} /></button>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2"><Badge tone={seg.tone}>{seg.label}</Badge><StatusBadge status={c.status} map={CUSTOMER_STATUS} /></div>
           </div>
         </div>
@@ -243,6 +256,49 @@ function ProfilePanel({ id, onClose, onChanged, onReject }: { id: string; onClos
         )}
       </Card>
     </>
+  );
+}
+
+function EditNameModal({ customer, onClose, onDone }: { customer: Customer | null; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [name, setName] = useState(customer?.business_name ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const normalized = name.trim().replace(/\s+/g, ' ');
+  const unchanged = !!customer && normalized === customer.business_name;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!customer || unchanged) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ id: string; business_name: string }>(`staff/customers/${customer.id}`, {
+        method: 'PATCH',
+        body: { business_name: normalized },
+      });
+      toast(`Updated to ${res.business_name}`);
+      onDone();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open={!!customer} onClose={onClose} title="Edit business name">
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-muted">The updated name syncs everywhere across orders, deliveries, reports, and the customer app.</p>
+        {error && <ErrorNote message={error} />}
+        <Field label="Business name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mama T Bakery" minLength={2} maxLength={120} required autoFocus /></Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" busy={busy} disabled={normalized.length < 2 || unchanged}>Save</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

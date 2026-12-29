@@ -12,3 +12,7 @@ export class ListCustomersDto {
 export class RejectCustomerDto {
   @IsString() @MinLength(3) @MaxLength(300) note!: string;
 }
+
+export class UpdateCustomerDto {
+  @IsString() @MinLength(2) @MaxLength(120) business_name!: string;
+}

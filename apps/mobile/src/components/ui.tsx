@@ -591,6 +591,8 @@ export function Input({
   style,
   icon,
   secureTextEntry,
+  onFocus,
+  onBlur,
   ...rest
 }: TextInputProps & { label: string; error?: string | null; icon?: IconName }) {
   const [hidden, setHidden] = useState(true);
@@ -610,8 +612,14 @@ export function Input({
           accessibilityLabel={label}
           placeholderTextColor="#9aa3b5"
           secureTextEntry={secureTextEntry && hidden}
-          onFocus={() => setFocus(true)}
-          onBlur={() => setFocus(false)}
+          onFocus={(e) => {
+            setFocus(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocus(false);
+            onBlur?.(e);
+          }}
           style={[s.input, style]}
           {...rest}
         />

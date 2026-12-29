@@ -4,15 +4,15 @@ import { StatusBar } from 'expo-status-bar';
 import { Link } from 'expo-router';
 import { api, errorText } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { AreaInput, areaPayload, type AreaOption } from '@/components/area-input';
 import { AuthShell, Body, Button, Card, ErrorNote, Input } from '@/components/ui';
 import { color, font } from '@/theme';
 
 interface Biz { id: string; business_name: string }
-interface Area { id: string; name: string }
 
 export default function Signup() {
   const { signUp } = useSession();
-  const [areas, setAreas] = useState<Area[]>([]);
+  const [areas, setAreas] = useState<AreaOption[]>([]);
   const [find, setFind] = useState('');
   const [matches, setMatches] = useState<Biz[]>([]);
   const [claim, setClaim] = useState<Biz | null>(null);
@@ -22,11 +22,11 @@ export default function Signup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [address, setAddress] = useState('');
-  const [areaId, setAreaId] = useState('');
+  const [areaText, setAreaText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { void api<{ data: Area[] }>('areas', { auth: false }).then((r) => setAreas(r.data)).catch(() => undefined); }, []);
+  useEffect(() => { void api<{ data: AreaOption[] }>('areas', { auth: false }).then((r) => setAreas(r.data)).catch(() => undefined); }, []);
   useEffect(() => {
     if (claim || find.trim().length < 2) { setMatches([]); return; }
     const t = setTimeout(() => { void api<{ data: Biz[] }>(`auth/signup/businesses?q=${encodeURIComponent(find.trim())}`, { auth: false }).then((r) => setMatches(r.data)).catch(() => undefined); }, 300);
@@ -34,14 +34,16 @@ export default function Signup() {
   }, [find, claim]);
 
   const businessOk = claim || newName.trim().length >= 2;
-  const ready = businessOk && fullName.trim().length >= 2 && phone.trim() && password.length >= 8 && address.trim().length >= 5 && areaId;
+  const area = areaPayload(areas, areaText);
+  const ready = businessOk && fullName.trim().length >= 2 && phone.trim() && password.length >= 8 && address.trim().length >= 5 && !!area;
 
   async function submit() {
+    if (!area) return;
     setBusy(true);
     setError(null);
     try {
       await signUp({
-        full_name: fullName.trim(), phone: phone.trim(), password, address: address.trim(), area_id: areaId,
+        full_name: fullName.trim(), phone: phone.trim(), password, address: address.trim(), ...area,
         ...(email.trim() ? { email: email.trim() } : {}),
         ...(claim ? { claim_customer_id: claim.id } : { business_name: newName.trim() }),
       });
@@ -80,17 +82,7 @@ export default function Signup() {
       <Input label="Password" icon="lock" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" error={password && password.length < 8 ? 'At least 8 characters with a letter and a number' : null} />
       <Input label="Delivery address" value={address} onChangeText={setAddress} placeholder="Street and landmark" />
 
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontFamily: font.semi, fontSize: 13.5, color: color.navy }}>Area</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {areas.map((a) => (
-            <Pressable key={a.id} accessibilityRole="radio" accessibilityState={{ selected: areaId === a.id }} onPress={() => setAreaId(a.id)}
-              style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: areaId === a.id ? color.side2 : '#fff', borderWidth: 1, borderColor: areaId === a.id ? color.side2 : color.line }}>
-              <Text style={{ fontFamily: font.semi, color: areaId === a.id ? '#fff' : color.navy }}>{a.name}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+      <AreaInput areas={areas} value={areaText} onChangeText={setAreaText} />
 
       <Button title="Create account" variant="accent" arrow onPress={submit} busy={busy} disabled={!ready} />
       <View style={{ alignItems: 'center' }}><Link href="/login" style={{ fontFamily: font.bold, color: color.brand, padding: 8 }}>I already have an account</Link></View>

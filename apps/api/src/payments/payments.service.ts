@@ -6,7 +6,7 @@ import { CUSTOMER_ORDER_MESSAGES, notifyRoles, queueNotification } from '../noti
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaystackClient, isValidSignature, type PaystackVerifyData } from './paystack.client.js';
 
-export type SettleResult = { settled: boolean; alreadyPaid?: boolean; paystackStatus?: string };
+export type SettleResult = { settled: boolean; alreadyPaid?: boolean; paystackStatus?: string; status?: 'paid' | 'assigned' };
 
 @Injectable()
 export class PaymentsService {
@@ -83,7 +83,7 @@ export class PaymentsService {
       throw new AppError(409, 'payment_not_started', 'Start the payment first');
     }
     const result = await this.settleReference(payment.paystackReference);
-    return { paid: result.settled, status: result.settled ? 'paid' : (result.paystackStatus ?? 'pending') };
+    return { paid: result.settled, status: result.settled ? (result.status ?? 'paid') : (result.paystackStatus ?? 'pending') };
   }
 
   // ---------------------------------------------------------------- webhook
@@ -145,7 +145,7 @@ export class PaymentsService {
       throw new AppError(409, 'amount_mismatch', `Paystack paid ${verified.amount} but the order expects ${payment.amountKobo}`);
     }
     const result = await this.markPaid(payment.id, { reference });
-    return { settled: true, alreadyPaid: result.alreadyPaid };
+    return { settled: true, alreadyPaid: result.alreadyPaid, status: result.status };
   }
 
   // ---------------------------------------------------------------- cash at the office
@@ -163,7 +163,7 @@ export class PaymentsService {
     }
     const result = await this.markPaid(payment.id, { receivedById: actorId, note });
     if (result.alreadyPaid) throw new AppError(409, 'order_already_paid', 'This order is already paid');
-    return { order_no: order.orderNo, status: 'paid', total_kobo: Number(order.totalKobo) };
+    return { order_no: order.orderNo, status: result.status ?? 'paid', total_kobo: Number(order.totalKobo) };
   }
 
   // ---------------------------------------------------------------- bank transfer
@@ -182,7 +182,7 @@ export class PaymentsService {
     }
     const result = await this.markPaid(payment.id, { receivedById: actorId, note });
     if (result.alreadyPaid) throw new AppError(409, 'order_already_paid', 'This order is already paid');
-    return { order_no: order.orderNo, status: 'paid', total_kobo: Number(order.totalKobo) };
+    return { order_no: order.orderNo, status: result.status ?? 'paid', total_kobo: Number(order.totalKobo) };
   }
 
   // ---------------------------------------------------------------- shared
@@ -215,6 +215,7 @@ export class PaymentsService {
       });
       if (claimed.count === 0) return { alreadyPaid: true };
 
+      let orderStatus: 'paid' | 'assigned' = 'paid';
       if (order.status === 'placed') {
         await tx.order.update({ where: { id: order.id }, data: { status: 'paid' } });
         await tx.orderStatusHistory.create({
@@ -230,15 +231,79 @@ export class PaymentsService {
         const customer = await tx.customer.findUnique({ where: { id: order.customerId }, select: { userId: true, businessName: true } });
         const how = payment.method === 'paystack' ? 'with Paystack' : payment.method === 'bank_transfer' ? 'by bank transfer' : 'in cash';
         const naira = `₦${(Number(order.totalKobo) / 100).toLocaleString('en-NG')}`;
+
+        // After a customer's first manually assigned delivery, automatically reuse their latest active distributor.
+        let autoAssignedTo: { id: string; userId: string; fullName: string } | null = null;
+        if (order.fulfilment === 'delivery') {
+          const existingDelivery = await tx.delivery.findUnique({ where: { orderId: order.id } });
+          if (!existingDelivery) {
+            const last = await tx.delivery.findFirst({
+              where: { order: { customerId: order.customerId }, orderId: { not: order.id } },
+              orderBy: [{ assignedAt: 'desc' }, { order: { placedAt: 'desc' } }],
+              include: {
+                distributor: {
+                  select: { id: true, userId: true, isActive: true, user: { select: { fullName: true, isActive: true } } },
+                },
+              },
+            });
+            if (last && last.distributor.isActive && last.distributor.user.isActive) {
+              autoAssignedTo = {
+                id: last.distributor.id,
+                userId: last.distributor.userId,
+                fullName: last.distributor.user.fullName,
+              };
+              orderStatus = 'assigned';
+              await tx.order.update({ where: { id: order.id }, data: { status: 'assigned' } });
+              await tx.orderStatusHistory.create({
+                data: {
+                  orderId: order.id,
+                  fromStatus: 'paid',
+                  toStatus: 'assigned',
+                  changedById: opts.receivedById ?? null,
+                  note: `Auto-assigned to ${autoAssignedTo.fullName}`,
+                },
+              });
+              await tx.delivery.create({
+                data: { orderId: order.id, distributorId: autoAssignedTo.id, assignedById: last.assignedById },
+              });
+              await tx.auditLog.create({
+                data: {
+                  actorUserId: opts.receivedById ?? null,
+                  action: 'order.auto_assign',
+                  entityType: 'order',
+                  entityId: order.id,
+                  after: { distributor_id: autoAssignedTo.id, customer_id: order.customerId, based_on_order_id: last.orderId },
+                },
+              });
+              await queueNotification(tx, {
+                userId: autoAssignedTo.userId,
+                type: 'order_status',
+                title: 'New delivery',
+                body: `${order.orderNo} · ${customer?.businessName ?? 'Customer'} was assigned to you automatically.`,
+                target: `order:${order.id}`,
+              });
+            }
+          }
+        }
+
         await notifyRoles(
           tx,
           ['accounts', 'sales', 'ceo'],
-          { type: 'order_status', title: 'Payment received', body: `${order.orderNo} · ${customer?.businessName ?? 'Customer'} paid ${naira} ${how}.`, target: `order:${order.id}` },
+          {
+            type: 'order_status',
+            title: 'Payment received',
+            body: `${order.orderNo} · ${customer?.businessName ?? 'Customer'} paid ${naira} ${how}${autoAssignedTo ? ` and was auto-assigned to ${autoAssignedTo.fullName}` : ''}.`,
+            target: `order:${order.id}`,
+          },
           opts.receivedById,
         );
         if (customer?.userId) {
           const m = CUSTOMER_ORDER_MESSAGES.paid!;
           await queueNotification(tx, { userId: customer.userId, type: 'order_status', title: m.title, body: m.body(order.orderNo), target: `order:${order.id}` });
+          if (autoAssignedTo) {
+            const a = CUSTOMER_ORDER_MESSAGES.assigned!;
+            await queueNotification(tx, { userId: customer.userId, type: 'order_status', title: a.title, body: a.body(order.orderNo, order.fulfilment), target: `order:${order.id}` });
+          }
         }
       }
 
@@ -290,7 +355,7 @@ export class PaymentsService {
           },
         });
       }
-      return { alreadyPaid: false };
+      return { alreadyPaid: false, status: orderStatus };
     });
   }
 }
