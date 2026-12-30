@@ -10,6 +10,7 @@ export const NAV: NavItem[] = [
   { href: '/reports', label: 'Reports', icon: 'chart', roles: ['ceo', 'accounts'] },
   { href: '/payments', label: 'Payments', icon: 'wallet', roles: ['ceo', 'accounts'] },
   { href: '/production', label: 'Production', icon: 'bread', roles: ['ceo', 'production'] },
+  { href: '/dispatch', label: 'Dispatch', icon: 'truck', roles: ['ceo', 'sales', 'production'] },
   { href: '/inventory', label: 'Inventory', icon: 'box', roles: ['ceo', 'store_keeper', 'production'] },
   { href: '/issues', label: 'Issues', icon: 'alert', roles: ['ceo', 'sales', 'accounts'] },
   { href: '/reconciliation', label: 'Reconciliation', icon: 'check', roles: ['ceo', 'sales', 'accounts'] },

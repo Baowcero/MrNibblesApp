@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query
 import { AuthUser, CurrentUser, Roles } from '../common/auth.js';
 import { DateQueryDto } from '../staff/orders.dto.js';
 import {
-  AdjustmentDto, CountsQueryDto, CreateMaterialDto, DailyCountDto, LeftoverDto, ReceiptDto, RecordRunDto, RunsQueryDto, UpdateMaterialDto,
+  AddRunBatchDto, AdjustmentDto, CountsQueryDto, CreateMaterialDto, DailyCountDto, LeftoverDto, ReceiptDto, RecordDispatchDto, RecordRunDto, RunsQueryDto, UpdateMaterialDto,
 } from './dto.js';
 import { InventoryService } from './inventory.service.js';
 
@@ -15,6 +15,16 @@ export class InventoryController {
   @Post('production/runs')
   recordRun(@CurrentUser() user: AuthUser, @Body() dto: RecordRunDto) {
     return this.inventory.recordRun(user.id, dto);
+  }
+
+  @Roles('production', 'ceo')
+  @Post('production/runs/:id/batches')
+  addRunBatch(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddRunBatchDto,
+  ) {
+    return this.inventory.addRunBatch(user.id, id, dto);
   }
 
   @Roles('production', 'ceo', 'sales', 'store_keeper')
@@ -79,5 +89,18 @@ export class InventoryController {
   @Post('inventory/bread/leftover')
   leftover(@CurrentUser() user: AuthUser, @Body() dto: LeftoverDto) {
     return this.inventory.leftover(user.id, dto);
+  }
+
+  // ---- distributor bread dispatch & returns
+  @Roles('sales', 'ceo', 'production')
+  @Get('inventory/dispatch')
+  dispatch(@Query() q: DateQueryDto) {
+    return this.inventory.dispatch(q.date);
+  }
+
+  @Roles('sales', 'ceo')
+  @Post('inventory/dispatch')
+  recordDispatch(@CurrentUser() user: AuthUser, @Body() dto: RecordDispatchDto) {
+    return this.inventory.recordDispatch(user.id, dto);
   }
 }

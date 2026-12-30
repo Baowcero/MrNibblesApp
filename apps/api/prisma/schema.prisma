@@ -104,6 +104,11 @@ enum BreadMovementType {
   leftover_to_sales
 }
 
+enum DistributorBreadMovementType {
+  dispatched
+  returned
+}
+
 enum IssueType {
   missing
   damaged
@@ -171,9 +176,11 @@ model User {
   customersCreated    Customer[]              @relation("CustomerCreator")
   customersApproved   Customer[]              @relation("CustomerApprover")
   runsRecorded        ProductionRun[]
+  runBatchesRecorded  ProductionRunBatch[]
   materialMovements   RawMaterialMovement[]
   stockCounts         DailyStockCount[]
   breadMovements      BreadStockMovement[]
+  distBreadMovements  DistributorBreadMovement[]
   reconOpened         DailyReconciliation[]   @relation("ReconOpener")
   reconClosed         DailyReconciliation[]   @relation("ReconCloser")
 
@@ -261,8 +268,9 @@ model Distributor {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
-  deliveries Delivery[]
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  deliveries    Delivery[]
+  breadDispatch DistributorBreadMovement[]
 
   @@map("distributors")
 }
@@ -307,10 +315,12 @@ model Product {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  prices        ProductPrice[]
-  orderItems    OrderItem[]
-  runOutputs    ProductionRunOutput[]
-  breadMovement BreadStockMovement[]
+  prices         ProductPrice[]
+  orderItems     OrderItem[]
+  runOutputs     ProductionRunOutput[]
+  batchItems     ProductionRunBatchItem[]
+  breadMovement  BreadStockMovement[]
+  distDispatch   DistributorBreadMovement[]
 
   @@map("products")
 }
@@ -537,11 +547,62 @@ model ProductionRun {
 
   recordedBy User                  @relation(fields: [recordedById], references: [id], onDelete: Restrict)
   outputs    ProductionRunOutput[]
+  batches    ProductionRunBatch[]
   materials  RawMaterialMovement[]
   bread      BreadStockMovement[]
 
   @@unique([runDate, runType])
   @@map("production_runs")
+}
+
+model ProductionRunBatch {
+  id           String   @id @default(uuid()) @db.Uuid
+  runId        String   @map("run_id") @db.Uuid
+  batchNo      Int      @map("batch_no")
+  note         String?
+  recordedById String   @map("recorded_by") @db.Uuid
+  recordedAt   DateTime @default(now()) @map("recorded_at") @db.Timestamptz
+
+  run        ProductionRun            @relation(fields: [runId], references: [id], onDelete: Restrict)
+  recordedBy User                     @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  items      ProductionRunBatchItem[]
+
+  @@unique([runId, batchNo])
+  @@index([runId, batchNo])
+  @@map("production_run_batches")
+}
+
+model ProductionRunBatchItem {
+  id        String @id @default(uuid()) @db.Uuid
+  batchId   String @map("batch_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  quantity  Int
+
+  batch   ProductionRunBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  product Product            @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([batchId, productId])
+  @@map("production_run_batch_items")
+}
+
+model DistributorBreadMovement {
+  id            String                       @id @default(uuid()) @db.Uuid
+  dispatchDate  DateTime                     @map("dispatch_date") @db.Date
+  distributorId String                       @map("distributor_id") @db.Uuid
+  productId     String                       @map("product_id") @db.Uuid
+  movementType  DistributorBreadMovementType @map("movement_type")
+  quantity      Int
+  note          String?
+  recordedById  String                       @map("recorded_by") @db.Uuid
+  createdAt     DateTime                     @default(now()) @map("created_at") @db.Timestamptz
+
+  distributor Distributor @relation(fields: [distributorId], references: [id], onDelete: Restrict)
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  recordedBy  User        @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([dispatchDate, distributorId])
+  @@index([dispatchDate, productId])
+  @@map("distributor_bread_movements")
 }
 
 model ProductionRunOutput {

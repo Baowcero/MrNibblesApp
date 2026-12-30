@@ -27,6 +27,16 @@ export class RunOutputDto {
   @IsInt() @Min(0) @Max(1_000_000) quantity!: number;
 }
 
+export class BatchItemDto {
+  @IsUUID() product_id!: string;
+  @IsInt() @Min(0) @Max(1_000_000) quantity!: number;
+}
+
+export class RunBatchDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => BatchItemDto) items!: BatchItemDto[];
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+
 export class RunMaterialDto {
   @IsUUID() raw_material_id!: string;
   @IsNumber(QTY) @Min(0.001) @Max(1_000_000) quantity!: number;
@@ -35,9 +45,16 @@ export class RunMaterialDto {
 export class RecordRunDto {
   @IsOptional() @Matches(DATE_PATTERN, DATE) run_date?: string;
   @IsIn(['morning', 'night']) run_type!: 'morning' | 'night';
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => RunOutputDto) outputs!: RunOutputDto[];
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => RunOutputDto) outputs?: RunOutputDto[];
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => RunBatchDto) batches?: RunBatchDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => RunMaterialDto) materials?: RunMaterialDto[];
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class AddRunBatchDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => BatchItemDto) items!: BatchItemDto[];
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => RunMaterialDto) materials?: RunMaterialDto[];
 }
 
 export class RunsQueryDto {
@@ -85,4 +102,17 @@ export class CountsQueryDto {
 export class LeftoverDto {
   @IsUUID() product_id!: string;
   @IsInt() @Min(1) @Max(1_000_000) quantity!: number;
+}
+
+export class DistributorBreadItemDto {
+  @IsUUID() product_id!: string;
+  @IsInt() @Min(0) @Max(1_000_000) quantity!: number;
+}
+
+export class RecordDispatchDto {
+  @IsOptional() @Matches(DATE_PATTERN, DATE) date?: string;
+  @IsUUID() distributor_id!: string;
+  @IsIn(['dispatched', 'returned']) movement_type!: 'dispatched' | 'returned';
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => DistributorBreadItemDto) items!: DistributorBreadItemDto[];
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
